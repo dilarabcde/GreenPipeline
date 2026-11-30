@@ -23,10 +23,20 @@ PRICES = {
     }
 }
 
+# Bölgeden bölgeye S3 veri aktarım tarifeleri ($/GB)
+# İlk sürüm: Avrupa bölgeleri için 0.02 USD/GB
+# AWS fiyat listesi ve faturayla ayrıca doğrulanacak.
 
-# Varsayımsal bölgeler arası transfer ücreti
-TRANSFER_PRICE_PER_GB = 0.02
+TRANSFER_RATES = {
+    ("eu-central-1", "eu-north-1"): 0.02,
+    ("eu-central-1", "eu-west-1"): 0.02,
 
+    ("eu-north-1", "eu-central-1"): 0.02,
+    ("eu-north-1", "eu-west-1"): 0.02,
+
+    ("eu-west-1", "eu-central-1"): 0.02,
+    ("eu-west-1", "eu-north-1"): 0.02
+}
 
 def calculate_compute_cost(job, region):
     # Fargate minimum faturalandırma süresi: 1 dakika
@@ -44,16 +54,28 @@ def calculate_compute_cost(job, region):
 
 
 def calculate_transfer_cost(job, target_region):
-    source_region = job["data_region"]
+    source_region = str(job["data_region"])
+    data_size_gb = float(job["data_size_gb"])
 
-    # Veri zaten hedef bölgedeyse transfer yok
+    if data_size_gb < 0:
+        raise ValueError("Veri boyutu negatif olamaz.")
+
+    if source_region not in PRICES:
+        raise ValueError("Bilinmeyen kaynak bölge.")
+
+    if target_region not in PRICES:
+        raise ValueError("Bilinmeyen hedef bölge.")
+
+    # Veri ve işlem aynı AWS bölgesinde
     if source_region == target_region:
         return 0.0
 
-    return (
-        float(job["data_size_gb"])
-        * TRANSFER_PRICE_PER_GB
-    )
+    # Kaynak-hedef çiftinin aktarım fiyatı
+    rate = TRANSFER_RATES[
+        (source_region, target_region)
+    ]
+
+    return data_size_gb * rate
 
 
 def calculate_total_cost(job, target_region):

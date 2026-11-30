@@ -1,5 +1,6 @@
 
 from functools import lru_cache
+from typing import Literal
 
 import subprocess
 import time
@@ -240,11 +241,16 @@ from pydantic import Field
 from local_scheduler import queue_job, save_simulated_plan
 from decision_engine import schedule_job, carbon_data
 
-
 class ScheduleRequest(BaseModel):
     job_id: int
     delay_seconds: int = Field(ge=5, le=300)
     deadline_seconds: int = Field(ge=1, le=600)
+
+    data_region: Literal[
+        "eu-central-1",
+        "eu-north-1",
+        "eu-west-1"
+    ] | None = None
 
 
 @app.post("/jobs/schedule-local")
@@ -316,7 +322,13 @@ def schedule_local(request: ScheduleRequest):
     )
 
 @app.get("/jobs/plan-balanced/{job_id}")
-def plan_balanced(job_id: int):
+
+def plan_balanced(
+    job_id: int,
+    data_region: Literal[
+        "eu-central-1",
+        "eu-north-1",
+        "eu-west-1" ] | None = None):
     jobs = pd.read_csv("data/jobs_stress_fargate.csv")
 
     matches = jobs[jobs["job_id"] == job_id]
@@ -326,8 +338,12 @@ def plan_balanced(job_id: int):
             status_code=404,
             detail="Görev bulunamadı"
         )
+    job = matches.iloc[0].copy()
 
-    job = matches.iloc[0]
+    # İstekten veri konumu geldiyse CSV'deki konumu değiştir
+    if data_region is not None:
+        job["data_region"] = data_region
+
 
     plan = schedule_job(
         job,
@@ -367,7 +383,13 @@ def plan_and_schedule_local(request: ScheduleRequest):
             detail="Gerçek Docker görevi bulunamadı"
         )
 
-    job = matches.iloc[0]
+    
+    job = matches.iloc[0].copy()
+
+    # API'den veri konumu gönderilmişse onu kullan
+    if request.data_region is not None:
+        job["data_region"] = request.data_region
+
 
     # 1. Balanced algoritmasıyla tarihsel plan oluştur
     plan = schedule_job(
