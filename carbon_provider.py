@@ -1,0 +1,168 @@
+
+import json
+import time
+from urllib.error import HTTPError, URLError
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.parse import urlencode
+
+REGIONS = {
+    "eu-central-1": "DE",
+    "eu-north-1": "SE-SE3",
+    "eu-west-1": "IE"
+}
+_FORECAST_CACHE = {}
+
+API_URL = (
+    "https://api.electricitymaps.com"
+    "/v5/carbon-intensity/actuals/latest"
+)
+
+
+def load_api_key():
+    lines = Path(".env").read_text(
+        encoding="utf-8"
+    ).splitlines()
+
+    for line in lines:
+        if line.startswith("ELECTRICITY_MAPS_API_KEY="):
+            return line.split("=", 1)[1].strip().strip("'\"")
+
+    raise ValueError("Electricity Maps API anahtari bulunamadi")
+
+def fetch_json_with_retry(request, attempts=2):
+    for attempt in range(attempts):
+        try:
+            with urlopen(request, timeout=30) as response:
+                return json.load(response)
+
+        except HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504):
+                raise
+
+            if attempt == attempts - 1:
+                raise
+
+        except (URLError, TimeoutError):
+            if attempt == attempts - 1:
+                raise
+
+        time.sleep(2)
+
+def fetch_latest_carbon():
+    key = load_api_key()
+    results = {}
+
+    for region, zone in REGIONS.items():
+        url = API_URL + "?" + urlencode({
+            "zone": zone,
+            "emissionFactorType": "lifecycle"
+        })
+
+        request = Request(
+            url,
+            headers={"auth-token": key}
+        )
+
+        with urlopen(request, timeout=60) as response:
+            data = json.load(response)
+
+        point = data["data"]
+
+        results[region] = {
+            "carbon_g_per_kwh": float(point["value"]),
+            "timestamp": point["datetime"],
+            "is_estimated": point.get("isEstimated"),
+            "source": "Electricity Maps"
+        }
+
+    return results
+
+def fetch_forecast_carbon(horizon_hours=6):
+    if horizon_hours not in (6, 24, 48, 72):
+        raise ValueError("Gecersiz tahmin suresi")
+    cached = _FORECAST_CACHE.get(horizon_hours)
+
+    if cached is not None:
+        age_seconds = time.monotonic() - cached["stored_at"]
+
+        if age_seconds < 300:
+            return cached["data"]
+        
+    key = load_api_key()
+    results = {}
+
+    base = (
+        "https://api.electricitymaps.com"
+        "/v5/carbon-intensity/forecasts/latest"
+    )
+
+    for region, zone in REGIONS.items():
+        url = base + "?" + urlencode({
+            "zone": zone,
+            "horizonHours": horizon_hours,
+            "temporalGranularity": "hourly",
+            "emissionFactorType": "lifecycle"
+        })
+
+        request = Request(
+            url,
+            headers={"auth-token": key}
+        )
+        data = fetch_json_with_retry(request)
+        
+        points = [
+            {
+                "timestamp": point["datetime"],
+                "carbon_g_per_kwh": float(point["value"])
+            }
+            for point in data["data"]
+            if point.get("value") is not None
+        ]
+
+        if not points:
+            raise ValueError(
+                f"{region} icin karbon tahmini bulunamadi"
+            )
+
+        results[region] = sorted(
+            points,
+            key=lambda point: point["timestamp"]
+        )
+    _FORECAST_CACHE[horizon_hours] = {
+        "stored_at": time.monotonic(),
+        "data": results
+    }
+    return results
+
+def fetch_forecast_dataframes():
+    import pandas as pd
+
+    forecasts = fetch_forecast_carbon()
+    result = {}
+
+    for region, points in forecasts.items():
+        df = pd.DataFrame(points)
+
+        df["time"] = pd.to_datetime(
+            df["timestamp"], utc=True
+        )
+
+        df = df.set_index("time").sort_index()
+
+        df["Carbon intensity gCO₂eq/kWh (Life cycle)"] = (
+            df["carbon_g_per_kwh"]
+        )
+
+        result[region] = df
+
+    return result
+
+if __name__ == "__main__":
+    results = fetch_latest_carbon()
+
+    for region, data in results.items():
+        print(f"\nBolge: {region}")
+        print("Karbon:", data["carbon_g_per_kwh"])
+        print("Zaman:", data["timestamp"])
+        print("Tahmini:", data["is_estimated"])

@@ -7,3 +7,5 @@ data/input/
 data/greenpipeline.db
 data/greenpipeline.db-shm
 data/greenpipeline.db-wal
+.env
+/data/aws_fargate_prices.json

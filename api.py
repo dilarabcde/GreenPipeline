@@ -2,6 +2,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from carbon_provider import fetch_forecast_dataframes
 import subprocess
 import time
 import pandas as pd
@@ -489,4 +490,84 @@ def plan_and_schedule_local(request: ScheduleRequest):
         "simulated_cost_usd": float(plan["cost_usd"]),
         "simulated_carbon_g": float(plan["carbon_g"]),
         "planning_strategy": "balanced"
+    }
+
+@app.get("/jobs/plan-live/{job_id}")
+def plan_live(
+    job_id: int,
+    data_region: Literal[
+        "eu-central-1",
+        "eu-north-1",
+        "eu-west-1"
+    ] = "eu-central-1",
+    data_size_gb: float = 0.02,
+    deadline_minutes: float = 120,
+    transfer_speed_mbps: float = 100
+):
+    if (
+        data_size_gb < 0
+        or deadline_minutes <= 0
+        or transfer_speed_mbps <= 0
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Gecersiz planlama parametresi"
+        )
+
+    jobs = pd.read_csv("data/jobs_stress_fargate.csv")
+    matches = jobs[jobs["job_id"] == job_id]
+
+    if matches.empty:
+        raise HTTPException(
+            status_code=404,
+            detail="Gorev bulunamadi"
+        )
+
+    job = matches.iloc[0].copy()
+
+    now = pd.Timestamp.now(tz="UTC")
+
+    job["arrival_time"] = now.isoformat()
+    job["deadline"] = (
+        now + pd.Timedelta(minutes=deadline_minutes)
+    ).isoformat()
+
+    job["data_region"] = data_region
+    job["data_size_gb"] = data_size_gb
+
+    # Electricity Maps saatlik karbon tahminleri
+    try:
+        forecast_data = fetch_forecast_dataframes()
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Karbon tahmin servisine erisilemiyor"
+        ) from error
+
+    plan = schedule_job(
+        job,
+        forecast_data,
+        strategy="balanced",
+        max_cost_increase_pct=10,
+        max_extra_finish_minutes=5,
+        transfer_speed_mbps=transfer_speed_mbps
+    )
+
+    if plan is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Deadline, butce veya tahmin araligina uygun plan yok"
+        )
+
+    return {
+        "job_id": job_id,
+        "planning_mode": "current_forecast",
+        "execution_mode": "planning_only",
+        "carbon_source": "Electricity Maps",
+        "selected_region": plan["region"],
+        "planned_start": plan["start"].isoformat(),
+        "planned_finish": plan["finish"].isoformat(),
+        "estimated_cost_usd": float(plan["cost_usd"]),
+        "estimated_carbon_g": float(plan["carbon_g"]),
+        "transfer_minutes": float(plan["transfer_min"])
     }
