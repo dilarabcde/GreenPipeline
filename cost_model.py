@@ -1,27 +1,9 @@
 
 import pandas as pd
+from aws_pricing import load_fargate_prices
 
-# İlk simülasyon için örnek fiyatlar ($/saat)
-# Bunlar doğrulanmış güncel AWS fiyatları değildir.
-
-# AWS Fargate Linux/x86 On-Demand fiyatları ($/saat)
-PRICES = {
-    "eu-central-1": {
-        "name": "Frankfurt",
-        "vcpu_hour": 0.04656,
-        "memory_gb_hour": 0.00511
-    },
-    "eu-north-1": {
-        "name": "Stockholm",
-        "vcpu_hour": 0.04450,
-        "memory_gb_hour": 0.00490
-    },
-    "eu-west-1": {
-        "name": "Dublin",
-        "vcpu_hour": 0.04048,
-        "memory_gb_hour": 0.004445
-    }
-}
+# AWS'den alınan güncel Fargate fiyatları
+PRICES = load_fargate_prices()
 
 # Bölgeden bölgeye S3 veri aktarım tarifeleri ($/GB)
 # İlk sürüm: Avrupa bölgeleri için 0.02 USD/GB

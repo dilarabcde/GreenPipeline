@@ -328,7 +328,10 @@ def plan_balanced(
     data_region: Literal[
         "eu-central-1",
         "eu-north-1",
-        "eu-west-1" ] | None = None):
+        "eu-west-1" ] | None = None,
+data_size_gb: float | None = None,
+max_extra_finish_minutes: float | None = None
+):
     jobs = pd.read_csv("data/jobs_stress_fargate.csv")
 
     matches = jobs[jobs["job_id"] == job_id]
@@ -344,12 +347,21 @@ def plan_balanced(
     if data_region is not None:
         job["data_region"] = data_region
 
+    if data_size_gb is not None:
+        if data_size_gb < 0:
+            raise HTTPException(
+                status_code=422,
+                detail="Veri boyutu negatif olamaz"
+            )
+
+        job["data_size_gb"] = data_size_gb
 
     plan = schedule_job(
         job,
         carbon_data,
         strategy="balanced",
-        extra_cost_usd=0.02
+        max_cost_increase_pct=10,
+        max_extra_finish_minutes=max_extra_finish_minutes
     )
 
     if plan is None:
@@ -396,7 +408,8 @@ def plan_and_schedule_local(request: ScheduleRequest):
         job,
         carbon_data,
         strategy="balanced",
-        extra_cost_usd=0.02
+        max_cost_increase_pct=10,
+        max_extra_finish_minutes=max_extra_finish_minutes
     )
 
     if plan is None:

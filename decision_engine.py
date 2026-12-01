@@ -75,7 +75,9 @@ def schedule_job(
     carbon_data,
     max_cost_usd=MAX_COST_USD,
     strategy="carbon",
-    extra_cost_usd=0.02
+    extra_cost_usd=0.02,
+    max_cost_increase_pct=None,
+    max_extra_finish_minutes=None
 ):
 
     arrival = pd.to_datetime(job["arrival_time"], utc=True)
@@ -145,22 +147,52 @@ def schedule_job(
             key=lambda x: (x["cost_usd"], x["carbon_g"])
         )
 
-    elif strategy == "balanced":
-        if extra_cost_usd < 0:
-            raise ValueError("Ek maliyet negatif olamaz.")
 
+    elif strategy == "balanced":
         min_cost = min(c["cost_usd"] for c in candidates)
-        allowed_cost = min_cost + extra_cost_usd
+
+        if max_cost_increase_pct is not None:
+            if max_cost_increase_pct < 0:
+                raise ValueError("Maliyet yüzdesi negatif olamaz.")
+
+            allowed_cost = min_cost * (
+                1 + max_cost_increase_pct / 100
+            )
+        else:
+            if extra_cost_usd < 0:
+                raise ValueError("Ek maliyet negatif olamaz.")
+
+            allowed_cost = min_cost + extra_cost_usd
 
         balanced_candidates = [
             c for c in candidates
             if c["cost_usd"] <= allowed_cost + 1e-12
         ]
 
+        # Maliyet sınırını sağlayan en hızlı planı bul
+        if max_extra_finish_minutes is not None:
+            if max_extra_finish_minutes < 0:
+                raise ValueError("Ek tamamlanma süresi negatif olamaz.")
+
+            fastest_finish = min(
+                c["finish"] for c in balanced_candidates
+            )
+
+            latest_allowed_finish = fastest_finish + pd.Timedelta(
+                minutes=max_extra_finish_minutes
+            )
+
+            # Çok geç tamamlanan seçenekleri ele
+            balanced_candidates = [
+                c for c in balanced_candidates
+                if c["finish"] <= latest_allowed_finish
+            ]
+
         return min(
             balanced_candidates,
             key=lambda x: (x["carbon_g"], x["cost_usd"])
         )
+
 
     else:
         raise ValueError(f"Bilinmeyen strateji: {strategy}")
