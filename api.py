@@ -330,7 +330,8 @@ def plan_balanced(
         "eu-north-1",
         "eu-west-1" ] | None = None,
 data_size_gb: float | None = None,
-max_extra_finish_minutes: float | None = None
+max_extra_finish_minutes: float | None = None,
+transfer_speed_mbps: float = 100
 ):
     jobs = pd.read_csv("data/jobs_stress_fargate.csv")
 
@@ -356,12 +357,20 @@ max_extra_finish_minutes: float | None = None
 
         job["data_size_gb"] = data_size_gb
 
+
+    if transfer_speed_mbps <= 0:
+        raise HTTPException(
+            status_code=422,
+            detail="Aktarım hızı pozitif olmalıdır"
+        )
+
     plan = schedule_job(
         job,
         carbon_data,
         strategy="balanced",
         max_cost_increase_pct=10,
-        max_extra_finish_minutes=max_extra_finish_minutes
+        max_extra_finish_minutes=max_extra_finish_minutes,
+        transfer_speed_mbps=transfer_speed_mbps
     )
 
     if plan is None:

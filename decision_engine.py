@@ -31,16 +31,21 @@ def load_carbon_data():
 
     return result
 
+def transfer_minutes(
+    job,
+    region,
+    speed_mbps=TRANSFER_SPEED_MBPS
+):
+    if speed_mbps <= 0:
+        raise ValueError("Aktarım hızı pozitif olmalıdır.")
 
-def transfer_minutes(job, region):
     if job["data_region"] == region:
         return 0.0
 
     return (
         float(job["data_size_gb"]) * 8000
-        / (TRANSFER_SPEED_MBPS * 60)
+        / (speed_mbps * 60)
     )
-
 
 def estimate_emissions(job, region, start, carbon_data):
     """Çalışma süresi boyunca tahmini karbon emisyonu."""
@@ -68,8 +73,6 @@ def estimate_emissions(job, region, start, carbon_data):
 
     return total_grams
 
-
-
 def schedule_job(
     job,
     carbon_data,
@@ -77,7 +80,8 @@ def schedule_job(
     strategy="carbon",
     extra_cost_usd=0.02,
     max_cost_increase_pct=None,
-    max_extra_finish_minutes=None
+    max_extra_finish_minutes=None,
+    transfer_speed_mbps=TRANSFER_SPEED_MBPS
 ):
 
     arrival = pd.to_datetime(job["arrival_time"], utc=True)
@@ -90,7 +94,11 @@ def schedule_job(
     candidates = []
 
     for region in PRICES:
-        transfer = transfer_minutes(job, region)
+        transfer = transfer_minutes(
+            job,
+            region,
+            speed_mbps=transfer_speed_mbps
+        )
 
         earliest = arrival + pd.Timedelta(minutes=transfer)
         latest = deadline - duration
