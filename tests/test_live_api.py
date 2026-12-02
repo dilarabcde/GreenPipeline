@@ -96,7 +96,8 @@ class TestLiveAPI(unittest.TestCase):
             "recorded_at_utc",
             "region",
             "forecast_time_utc",
-            "predicted_g_per_kwh"
+            "predicted_g_per_kwh",
+            "issued_at_utc"
         ]].copy()
 
         evaluation["absolute_error_g_per_kwh"] = [

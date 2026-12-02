@@ -66,9 +66,9 @@ def load_region_errors():
         "recorded_at_utc",
         "region",
         "forecast_time_utc",
-        "predicted_g_per_kwh"
+        "predicted_g_per_kwh",
+        "issued_at_utc"
     ]
-
     recorded = pd.to_datetime(
         history["recorded_at_utc"],
         utc=True, format="mixed", errors="coerce"
