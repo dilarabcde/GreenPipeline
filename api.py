@@ -1,4 +1,4 @@
-
+from decision_engine import schedule_job_with_uncertainty
 from functools import lru_cache
 from typing import Literal
 
@@ -570,4 +570,81 @@ def plan_live(
         "estimated_cost_usd": float(plan["cost_usd"]),
         "estimated_carbon_g": float(plan["carbon_g"]),
         "transfer_minutes": float(plan["transfer_min"])
+    }
+
+@app.get("/jobs/plan-uncertainty/{job_id}")
+def plan_uncertainty(
+    job_id: int,
+    data_region: Literal[
+        "eu-central-1",
+        "eu-north-1",
+        "eu-west-1"
+    ] = "eu-central-1",
+    data_size_gb: float = 0.02,
+    deadline_minutes: float = 120,
+    transfer_speed_mbps: float = 100
+):
+    if (
+        data_size_gb < 0
+        or deadline_minutes <= 0
+        or transfer_speed_mbps <= 0
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Gecersiz planlama parametresi"
+        )
+
+    jobs = pd.read_csv("data/jobs_stress_fargate.csv")
+    matches = jobs[jobs["job_id"] == job_id]
+
+    if matches.empty:
+        raise HTTPException(
+            status_code=404,
+            detail="Gorev bulunamadi"
+        )
+
+    job = matches.iloc[0].copy()
+    now = pd.Timestamp.now(tz="UTC")
+
+    job["arrival_time"] = now.isoformat()
+    job["deadline"] = (
+        now + pd.Timedelta(minutes=deadline_minutes)
+    ).isoformat()
+    job["data_region"] = data_region
+    job["data_size_gb"] = data_size_gb
+
+    try:
+        carbon_data = fetch_forecast_dataframes()
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Karbon tahmin servisine erisilemiyor"
+        ) from error
+
+    result = schedule_job_with_uncertainty(
+        job,
+        carbon_data,
+        max_cost_increase_pct=10,
+        max_extra_finish_minutes=5,
+        transfer_speed_mbps=transfer_speed_mbps
+    )
+
+    plan = result["plan"]
+
+    if plan is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Uygun plan bulunamadi"
+        )
+
+    return {
+        "job_id": job_id,
+        "scheduling_mode": result["mode"],
+        "selected_region": plan["region"],
+        "planned_start": plan["start"].isoformat(),
+        "planned_finish": plan["finish"].isoformat(),
+        "estimated_cost_usd": float(plan["cost_usd"]),
+        "carbon_selection_score_g": float(plan["carbon_g"]),
+        "transfer_minutes": float(plan["transfer_min"]),
+        "execution_mode": "planning_only"
     }
