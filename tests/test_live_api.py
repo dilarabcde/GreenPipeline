@@ -40,6 +40,22 @@ class TestLiveAPI(unittest.TestCase):
             "Gorev bulunamadi"
         )
 
+    @patch(
+        "api.fetch_forecast_dataframes",
+        side_effect=TimeoutError("API zaman asimi")
+    )
+    def test_carbon_api_unavailable(self, mock_forecasts):
+        response = self.client.get(
+            "/jobs/plan-live/1"
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json()["detail"],
+            "Karbon tahmin servisine erisilemiyor"
+        )
+
+        mock_forecasts.assert_called_once()
 
     def test_zero_deadline(self):
         response = self.client.get(
