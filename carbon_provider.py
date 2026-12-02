@@ -202,6 +202,18 @@ def save_forecasts():
         not FORECAST_HISTORY_FILE.exists()
         or FORECAST_HISTORY_FILE.stat().st_size == 0
     )
+    existing = set()
+
+    if not file_is_empty:
+        with FORECAST_HISTORY_FILE.open(
+            "r", newline="", encoding="utf-8"
+        ) as file:
+            for row in csv.DictReader(file):
+                existing.add((
+                    row["region"],
+                    row["forecast_time_utc"],
+                    float(row["predicted_g_per_kwh"])
+                ))
 
     recorded_at = datetime.now(
         timezone.utc
@@ -224,12 +236,23 @@ def save_forecasts():
 
         for region, points in forecasts.items():
             for point in points:
+
+                identity = (
+                    region,
+                    point["timestamp"],
+                    float(point["carbon_g_per_kwh"])
+                )
+
+                if identity in existing:
+                    continue
+
                 writer.writerow([
                     recorded_at,
                     region,
                     point["timestamp"],
                     point["carbon_g_per_kwh"]
                 ])
+                existing.add(identity)
                 count += 1
 
     print(f"Kaydedilen tahmin: {count}")
