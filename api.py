@@ -419,7 +419,7 @@ def plan_and_schedule_local(request: ScheduleRequest):
         carbon_data,
         strategy="balanced",
         max_cost_increase_pct=10,
-        max_extra_finish_minutes=max_extra_finish_minutes
+        max_extra_finish_minutes=5
     )
 
     if plan is None:
