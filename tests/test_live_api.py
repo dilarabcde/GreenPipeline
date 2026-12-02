@@ -1,0 +1,103 @@
+
+import unittest
+from unittest.mock import patch
+
+import pandas as pd
+from fastapi.testclient import TestClient
+from api import app
+
+
+class TestLiveAPI(unittest.TestCase):
+
+    def setUp(self):
+        self.client = TestClient(app)
+
+    def test_negative_data_size(self):
+        response = self.client.get(
+            "/jobs/plan-live/1",
+            params={"data_size_gb": -1}
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"],
+            "Gecersiz planlama parametresi"
+        )
+
+    @patch("api.pd.read_csv")
+    def test_job_not_found(self, mock_read_csv):
+        mock_read_csv.return_value = pd.DataFrame({
+            "job_id": [1]
+        })
+
+        response = self.client.get(
+            "/jobs/plan-live/999999"
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json()["detail"],
+            "Gorev bulunamadi"
+        )
+
+
+    def test_zero_deadline(self):
+        response = self.client.get(
+            "/jobs/plan-live/1",
+            params={"deadline_minutes": 0}
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"],
+            "Gecersiz planlama parametresi"
+        )
+
+    @patch("api.fetch_forecast_dataframes")
+    def test_impossible_deadline(self, mock_forecasts):
+        hours = pd.date_range(
+            start=pd.Timestamp.now(tz="UTC").floor("h"),
+            periods=8,
+            freq="h"
+        )
+
+        mock_forecasts.return_value = {
+            region: pd.DataFrame(
+                {
+                    "Carbon intensity gCO₂eq/kWh (Life cycle)":
+                    [100.0] * 8
+                },
+                index=hours
+            )
+            for region in (
+                "eu-central-1",
+                "eu-north-1",
+                "eu-west-1"
+            )
+        }
+
+        response = self.client.get(
+            "/jobs/plan-live/1",
+            params={"deadline_minutes": 1}
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"],
+            "Deadline, butce veya tahmin araligina uygun plan yok"
+        )
+
+    def test_zero_transfer_speed(self):
+        response = self.client.get(
+            "/jobs/plan-live/1",
+            params={"transfer_speed_mbps": 0}
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"],
+            "Gecersiz planlama parametresi"
+        )
+
+if __name__ == "__main__":
+    unittest.main()
