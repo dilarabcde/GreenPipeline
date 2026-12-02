@@ -150,6 +150,28 @@ def fetch_forecast_dataframes():
 
         df = df.set_index("time").sort_index()
 
+        expected_hours = pd.date_range(
+            start=df.index.min(),
+            end=df.index.max(),
+            freq="h"
+        )
+
+        if not df.index.equals(expected_hours):
+            raise ValueError(
+                f"{region}: Karbon tahminlerinde eksik veya tekrarli saat var"
+            )
+
+        expected_hours = pd.date_range(
+            start=df.index.min(),
+            end=df.index.max(),
+            freq="h"
+        )
+
+        if not df.index.equals(expected_hours):
+            raise ValueError(
+                f"{region}: Karbon tahminlerinde eksik veya tekrarli saat var"
+            )
+
         df["Carbon intensity gCO₂eq/kWh (Life cycle)"] = (
             df["carbon_g_per_kwh"]
         )
