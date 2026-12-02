@@ -1,6 +1,8 @@
 
 import json
 import time
+import csv
+from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -12,7 +14,7 @@ REGIONS = {
     "eu-west-1": "IE"
 }
 _FORECAST_CACHE = {}
-
+FORECAST_HISTORY_FILE = Path("data/forecast_history.csv")
 API_URL = (
     "https://api.electricitymaps.com"
     "/v5/carbon-intensity/actuals/latest"
@@ -188,3 +190,47 @@ if __name__ == "__main__":
         print("Karbon:", data["carbon_g_per_kwh"])
         print("Zaman:", data["timestamp"])
         print("Tahmini:", data["is_estimated"])
+def save_forecasts():
+    forecasts = fetch_forecast_carbon()
+
+    FORECAST_HISTORY_FILE.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    file_is_empty = (
+        not FORECAST_HISTORY_FILE.exists()
+        or FORECAST_HISTORY_FILE.stat().st_size == 0
+    )
+
+    recorded_at = datetime.now(
+        timezone.utc
+    ).isoformat()
+
+    with FORECAST_HISTORY_FILE.open(
+        "a", newline="", encoding="utf-8"
+    ) as file:
+        writer = csv.writer(file)
+
+        if file_is_empty:
+            writer.writerow([
+                "recorded_at_utc",
+                "region",
+                "forecast_time_utc",
+                "predicted_g_per_kwh"
+            ])
+
+        count = 0
+
+        for region, points in forecasts.items():
+            for point in points:
+                writer.writerow([
+                    recorded_at,
+                    region,
+                    point["timestamp"],
+                    point["carbon_g_per_kwh"]
+                ])
+                count += 1
+
+    print(f"Kaydedilen tahmin: {count}")
+    print(f"Dosya: {FORECAST_HISTORY_FILE}")
