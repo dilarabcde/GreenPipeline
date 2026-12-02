@@ -16,7 +16,8 @@ FIELDS = [
     "published_g_per_kwh",
     "absolute_error_g_per_kwh",
     "is_estimated",
-    "actual_updated_at_utc"
+    "actual_updated_at_utc",
+    "issued_at_utc"
 ]
 
 def risk_adjusted_intensity(
@@ -237,12 +238,13 @@ def evaluate_forecasts():
         previous = pd.read_csv(OUTPUT_FILE)
 
         for row in previous.itertuples(index=False):
+
             existing.add((
                 row.recorded_at_utc,
                 row.region,
-                row.forecast_time_utc
+                row.forecast_time_utc,
+                row.issued_at_utc
             ))
-
     new_rows = []
     key = load_api_key()
 
@@ -250,7 +252,8 @@ def evaluate_forecasts():
         identity = (
             row.recorded_at_utc,
             row.region,
-            row.forecast_time_utc
+            row.forecast_time_utc,
+            row.issued_at_utc
         )
 
         if identity in existing:
@@ -295,6 +298,7 @@ def evaluate_forecasts():
 
             new_rows.append({
                 "recorded_at_utc": row.recorded_at_utc,
+                "issued_at_utc": row.issued_at_utc,
                 "region": row.region,
                 "forecast_time_utc": row.forecast_time_utc,
                 "predicted_g_per_kwh": predicted,
