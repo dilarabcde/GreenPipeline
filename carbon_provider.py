@@ -116,7 +116,8 @@ def fetch_forecast_carbon(horizon_hours=6):
         points = [
             {
                 "timestamp": point["datetime"],
-                "carbon_g_per_kwh": float(point["value"])
+                "carbon_g_per_kwh": float(point["value"]),
+                "issued_at_utc": point.get("updatedAt")
             }
             for point in data["data"]
             if point.get("value") is not None
@@ -190,34 +191,51 @@ if __name__ == "__main__":
         print("Karbon:", data["carbon_g_per_kwh"])
         print("Zaman:", data["timestamp"])
         print("Tahmini:", data["is_estimated"])
+
 def save_forecasts():
     forecasts = fetch_forecast_carbon()
 
     FORECAST_HISTORY_FILE.parent.mkdir(
-        parents=True,
-        exist_ok=True
+        parents=True, exist_ok=True
     )
+
+    columns = [
+        "recorded_at_utc",
+        "region",
+        "forecast_time_utc",
+        "predicted_g_per_kwh",
+        "issued_at_utc"
+    ]
 
     file_is_empty = (
         not FORECAST_HISTORY_FILE.exists()
         or FORECAST_HISTORY_FILE.stat().st_size == 0
     )
+
     existing = set()
 
     if not file_is_empty:
         with FORECAST_HISTORY_FILE.open(
             "r", newline="", encoding="utf-8"
         ) as file:
-            for row in csv.DictReader(file):
+            reader = csv.DictReader(file)
+
+            if reader.fieldnames != columns:
+                raise ValueError("CSV sutunlari uyusmuyor")
+
+            for row in reader:
                 existing.add((
                     row["region"],
                     row["forecast_time_utc"],
-                    float(row["predicted_g_per_kwh"])
+                    float(row["predicted_g_per_kwh"]),
+                    row["issued_at_utc"] or ""
                 ))
 
     recorded_at = datetime.now(
         timezone.utc
     ).isoformat()
+
+    count = 0
 
     with FORECAST_HISTORY_FILE.open(
         "a", newline="", encoding="utf-8"
@@ -225,22 +243,15 @@ def save_forecasts():
         writer = csv.writer(file)
 
         if file_is_empty:
-            writer.writerow([
-                "recorded_at_utc",
-                "region",
-                "forecast_time_utc",
-                "predicted_g_per_kwh"
-            ])
-
-        count = 0
+            writer.writerow(columns)
 
         for region, points in forecasts.items():
             for point in points:
-
                 identity = (
                     region,
                     point["timestamp"],
-                    float(point["carbon_g_per_kwh"])
+                    float(point["carbon_g_per_kwh"]),
+                    point.get("issued_at_utc") or ""
                 )
 
                 if identity in existing:
@@ -250,8 +261,10 @@ def save_forecasts():
                     recorded_at,
                     region,
                     point["timestamp"],
-                    point["carbon_g_per_kwh"]
+                    point["carbon_g_per_kwh"],
+                    point.get("issued_at_utc") or ""
                 ])
+
                 existing.add(identity)
                 count += 1
 

@@ -49,15 +49,47 @@ def calculate_region_uncertainties(errors_by_region):
     return uncertainties
 
 def load_region_errors():
-    path = Path("data/forecast_evaluation.csv")
+    evaluation_path = Path("data/forecast_evaluation.csv")
+    history_path = Path("data/forecast_history.csv")
 
-    if not path.exists():
+    if not evaluation_path.exists() or not history_path.exists():
         return {}
 
-    df = pd.read_csv(path)
+    df = pd.read_csv(evaluation_path)
+    history = pd.read_csv(history_path)
 
-    if df.empty:
+    if df.empty or history.empty:
         return {}
+
+    keys = [
+        "recorded_at_utc",
+        "region",
+        "forecast_time_utc",
+        "predicted_g_per_kwh"
+    ]
+
+    recorded = pd.to_datetime(
+        history["recorded_at_utc"],
+        utc=True, format="mixed", errors="coerce"
+    )
+    issued = pd.to_datetime(
+        history["issued_at_utc"],
+        utc=True, format="mixed", errors="coerce"
+    )
+    target = pd.to_datetime(
+        history["forecast_time_utc"],
+        utc=True, format="mixed", errors="coerce"
+    )
+
+    valid_history = history[
+        (recorded < target) & (issued < target)
+    ]
+
+    df = df.merge(
+        valid_history[keys].drop_duplicates(),
+        on=keys,
+        how="inner"
+    )
 
     estimated = (
         df["is_estimated"]
@@ -127,6 +159,20 @@ def prepare_uncertainty_carbon_data(carbon_data, min_samples=30):
     return adjusted_data, "uncertainty_adjusted"
 
 def calculate_uncertainty_stats():
+    errors_by_region = load_region_errors()
+
+    if not errors_by_region:
+        print("Henuz dogrulanmis degerlendirme verisi yok.")
+        return
+
+    for region, errors in errors_by_region.items():
+        mae = sum(errors) / len(errors)
+
+        print("\nBolge:", region)
+        print("Kayit sayisi:", len(errors))
+        print("MAE:", round(mae, 2))
+        print("Maksimum hata:", round(max(errors), 2))
+
     path = Path("data/forecast_evaluation.csv")
 
     if not path.exists():
@@ -167,7 +213,14 @@ def evaluate_forecasts():
     )
     now = pd.Timestamp.now(tz="UTC")
 
-    valid = recorded < target
+    issued = pd.to_datetime(
+        df["issued_at_utc"],
+        utc=True,
+        format="mixed",
+        errors="coerce"
+    )
+
+    valid = (recorded < target) & (issued < target)
     completed = target + pd.Timedelta(hours=1) <= now
 
     ready = df.loc[valid & completed]
