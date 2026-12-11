@@ -1,0 +1,875 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GreenPipeline | Karbon Duyarlı Planlama</title>
+
+  <style>
+    :root {
+      --green: #176c49;
+      --deep: #133d30;
+      --pale: #eaf5eb;
+      --bg: #f5f8f5;
+      --line: #d9e5dc;
+      --muted: #60736a;
+      --shadow: 0 8px 26px rgba(23, 66, 44, 0.07);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--deep);
+      font: 15px/1.55 system-ui, sans-serif;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .top {
+      background: white;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .top-inner {
+      max-width: 1180px;
+      margin: auto;
+      padding: 17px 25px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      font-size: 24px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      padding: 9px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    nav a:hover,
+    nav a.active {
+      background: var(--pale);
+      color: var(--green);
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: auto;
+      padding: 30px 25px 55px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 22px;
+      padding: 15px 0 30px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      background: var(--pale);
+      color: var(--green);
+      border-radius: 30px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: clamp(26px, 3vw, 38px);
+      line-height: 1.2;
+      margin: 15px 0 10px;
+      max-width: 700px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      margin: 0;
+      max-width: 650px;
+    }
+
+    .globe {
+      flex: 0 0 180px;
+      height: 160px;
+      display: grid;
+      place-items: center;
+      font-size: 100px;
+      background: radial-gradient(
+        circle,
+        #e1f2e4,
+        transparent 72%
+      );
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(290px, 385px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid #e8eee9;
+      border-radius: 18px;
+      padding: 23px;
+      box-shadow: var(--shadow);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 5px 0 18px;
+    }
+
+    .heading {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .symbol {
+      display: grid;
+      place-items: center;
+      background: var(--pale);
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    label {
+      display: block;
+      margin: 15px 0 6px;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 11px 12px;
+      background: white;
+      color: var(--deep);
+      border: 1px solid #cbdad0;
+      border-radius: 9px;
+      font: inherit;
+      min-height: 44px;
+    }
+
+    input:focus,
+    select:focus {
+      outline: 2px solid #a3d6b6;
+      outline-offset: 1px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 23px;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: var(--green);
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #11583d;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .info {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 13px;
+    }
+
+    .region-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      margin-top: 15px;
+    }
+
+    .region {
+      background: #fbfdfb;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 10px;
+    }
+
+    .region .flag {
+      font-size: 21px;
+    }
+
+    .region strong {
+      display: block;
+      margin-top: 5px;
+      font-size: 14px;
+    }
+
+    .region small {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      overflow-wrap: anywhere;
+    }
+
+    .note {
+      background: var(--pale);
+      color: #2c6448;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      margin-top: 15px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 15px 0;
+    }
+
+    .kpi {
+      background: white;
+      border: 1px solid #e8eee9;
+      border-radius: 13px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .kpi strong {
+      display: block;
+      margin-top: 7px;
+      font-size: 19px;
+      overflow-wrap: anywhere;
+    }
+
+    .result-empty {
+      margin-top: 18px;
+      padding: 18px;
+      background: #f4f8f5;
+      color: var(--muted);
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .result-details {
+      display: none;
+      margin-top: 18px;
+    }
+
+    .result-details.visible {
+      display: block;
+    }
+
+    .selected {
+      background: var(--pale);
+      padding: 15px;
+      border-radius: 11px;
+    }
+
+    .selected small {
+      display: block;
+      color: #4a705a;
+    }
+
+    .selected strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 18px;
+    }
+
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 13px;
+      margin-top: 16px;
+    }
+
+    .details div {
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .details span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .details strong {
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .error {
+      display: none;
+      background: #fff0ef;
+      color: #9b2922;
+      padding: 12px;
+      border-radius: 10px;
+      margin-top: 15px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .foot {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 28px;
+    }
+
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .top-inner {
+        flex-wrap: wrap;
+      }
+
+      .globe {
+        display: none;
+      }
+    }
+
+    @media (max-width: 490px) {
+      .page {
+        padding: 18px 13px;
+      }
+
+      .card {
+        padding: 18px;
+      }
+
+      .region-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .details {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="/">
+        <span>🌿</span>
+        <span>GreenPipeline</span>
+      </a>
+
+      <nav>
+        <a href="#planner" class="active">Dashboard</a>
+        <a href="/docs" target="_blank">API Docs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <section class="hero">
+      <div>
+        <span class="eyebrow">
+          🌍 Küresel vizyon · 3 Avrupa AWS bölgesinde pilot
+        </span>
+
+        <h1>Karbon Duyarlı Bulut İş Planlama</h1>
+
+        <p>
+          GreenPipeline, bulut görevlerini karbon yoğunluğu,
+          tahmini maliyet ve teslim süresine göre uygun
+          AWS bölgelerinde planlar.
+        </p>
+      </div>
+
+      <div class="globe">🌍</div>
+    </section>
+
+    <div class="layout">
+
+      <!-- GOREV PLANLAMA -->
+
+      <section class="card" id="planner">
+
+        <div class="heading">
+          <div class="symbol">⚙️</div>
+          <div>
+            <h2>Görev Planlama</h2>
+            <p class="sub" style="margin-bottom:0">
+              Yeni bir görev için plan oluşturun.
+            </p>
+          </div>
+        </div>
+
+        <form id="planningForm">
+
+
+        <label for="jobId">Hazır Görev Seç</label>
+        <select id="jobId" required>
+        <option value="" selected disabled>
+            Bir görev seçin
+        </option>
+        </select>
+
+        <p class="info">
+        Önceden tanımlanmış 100 test görevinden
+        birini seçin.
+        </p>
+
+          <label for="mode">Planlama algoritması</label>
+          <select id="mode">
+            <option value="live">Balanced</option>
+            <option value="uncertainty">
+              Uncertainty-Aware
+            </option>
+          </select>
+
+          <label for="region">Verinin bulunduğu bölge</label>
+          <select id="region">
+            <option value="eu-central-1">
+              🇩🇪 Frankfurt
+            </option>
+            <option value="eu-north-1">
+              🇸🇪 Stockholm
+            </option>
+            <option value="eu-west-1">
+              🇮🇪 Dublin
+            </option>
+          </select>
+
+
+        <label for="dataSize">Veri boyutu (GB)</label>
+        <input
+        id="dataSize"
+        type="number"
+        placeholder="Örn: 0,02"
+        min="0"
+        step="0.01"
+        required
+        >
+
+        <label for="deadline">Deadline (dakika)</label>
+        <input
+        id="deadline"
+        type="number"
+        placeholder="Örn: 120"
+        min="1"
+        required
+        >
+          <button type="submit" id="submitBtn">
+            ⚡ Plan Oluştur
+          </button>
+
+        </form>
+
+        <p class="info">
+          Bu ekran yalnızca planlama yapar.
+          AWS üzerinde henüz gerçek görev başlatmaz.
+        </p>
+      </section>
+
+      <!-- SAG PANEL -->
+
+      <div>
+
+        <!-- KURESEL GORUNUM -->
+
+        <section class="card" id="global">
+
+          <div class="heading">
+            <div class="symbol">🌍</div>
+            <div>
+              <h2>Küresel Görünüm</h2>
+              <p class="sub" style="margin-bottom:0">
+                Çok bölgeli bulut planlama sistemi
+              </p>
+            </div>
+          </div>
+
+          <p class="sub" style="margin-top:15px">
+            GreenPipeline, farklı bulut bölgelerini
+            karbon, maliyet ve deadline açısından değerlendirir.
+          </p>
+
+          <div class="region-grid">
+
+            <div class="region">
+              <span class="flag">🇩🇪</span>
+              <strong>Frankfurt</strong>
+              <small>eu-central-1</small>
+            </div>
+
+            <div class="region">
+              <span class="flag">🇸🇪</span>
+              <strong>Stockholm</strong>
+              <small>eu-north-1</small>
+            </div>
+
+            <div class="region">
+              <span class="flag">🇮🇪</span>
+              <strong>Dublin</strong>
+              <small>eu-west-1</small>
+            </div>
+
+          </div>
+
+          <div class="note">
+            🌱 GreenPipeline küresel ölçekte genişletilebilir
+            bir mimariye sahiptir. Mevcut pilot çalışma
+            üç Avrupa AWS bölgesiyle sınırlıdır.
+          </div>
+
+        </section>
+
+        <!-- SONUC METRIKLERI -->
+
+        <div class="kpis" aria-live="polite">
+
+          <div class="kpi">
+            <span>📍 Seçilen Bölge</span>
+            <strong id="kpiRegion">—</strong>
+          </div>
+
+          <div class="kpi">
+            <span>💵 Tahmini Maliyet</span>
+            <strong id="kpiCost">—</strong>
+          </div>
+
+          <div class="kpi">
+            <span>🔁 Transfer Süresi</span>
+            <strong id="kpiTransfer">—</strong>
+          </div>
+
+          <div class="kpi">
+            <span>🌱 Karbon Değeri / Karar Puanı</span>
+            <strong id="kpiCarbon">—</strong>
+          </div>
+
+        </div>
+
+        <!-- PLANLAMA SONUCU -->
+
+        <section class="card">
+
+          <div class="heading">
+            <div class="symbol">✅</div>
+            <div>
+              <h2>Planlama Sonucu</h2>
+              <p class="sub" id="resultSubtitle"
+                 style="margin-bottom:0">
+                Henüz plan oluşturulmadı.
+              </p>
+            </div>
+          </div>
+
+          <div class="result-empty" id="emptyState">
+            Soldaki formdan bir görev seçerek
+            <strong>Plan Oluştur</strong> butonuna basın.
+          </div>
+
+          <div class="error" id="errorBox" role="alert"></div>
+
+          <div class="result-details" id="details">
+
+            <div class="selected">
+              <small>Seçilen AWS bölgesi</small>
+              <strong id="selectedRegion">—</strong>
+            </div>
+
+            <div class="details">
+
+              <div>
+                <span>Planlanan başlangıç</span>
+                <strong id="startTime">—</strong>
+              </div>
+
+              <div>
+                <span>Planlanan bitiş</span>
+                <strong id="finishTime">—</strong>
+              </div>
+
+              <div>
+                <span>Planlama modu</span>
+                <strong id="planMode">—</strong>
+              </div>
+
+              <div>
+                <span>Çalıştırma durumu</span>
+                <strong id="executionMode">—</strong>
+              </div>
+
+            </div>
+
+            <div class="note" id="decisionNote"></div>
+
+          </div>
+
+        </section>
+
+      </div>
+    </div>
+
+    <p class="foot">
+      GreenPipeline · Karbon ve maliyet değerleri
+      model tahminleridir; gerçek AWS tüketimi veya faturası değildir.
+    </p>
+
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const regions = {
+      "eu-central-1": "Frankfurt",
+      "eu-north-1": "Stockholm",
+      "eu-west-1": "Dublin"
+    };
+
+    const jobSelect = document.getElementById("jobId");
+
+    for (let id = 1; id <= 100; id++) {
+    const option = document.createElement("option");
+
+    option.value = String(id);
+    option.textContent = `Görev ${id}`;
+
+    jobSelect.appendChild(option);
+    }
+
+    function money(value) {
+      const n = Number(value);
+
+      if (value == null || !Number.isFinite(n)) {
+        return "—";
+      }
+
+      return "$" + n.toFixed(5);
+    }
+
+    function formatNumber(value, digits = 4) {
+      const n = Number(value);
+
+      if (value == null || !Number.isFinite(n)) {
+        return "—";
+      }
+
+      return n.toLocaleString("tr-TR", {
+        maximumFractionDigits: digits
+      });
+    }
+
+    function localTime(iso) {
+      if (!iso) return "—";
+
+      const date = new Date(iso);
+
+      if (Number.isNaN(date.getTime())) {
+        return "—";
+      }
+
+      return new Intl.DateTimeFormat("tr-TR", {
+        timeZone: "Europe/Istanbul",
+        dateStyle: "medium",
+        timeStyle: "short"
+      }).format(date);
+    }
+
+    document.getElementById("planningForm")
+      .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const mode = $("mode").value;
+        const jobId = Number($("jobId").value);
+        const dataSize = Number($("dataSize").value);
+        const deadline = Number($("deadline").value);
+
+        const endpoint = mode === "live"
+          ? "plan-live"
+          : "plan-uncertainty";
+
+        const errorBox = $("errorBox");
+
+        errorBox.style.display = "none";
+        $("details").classList.remove("visible");
+        $("emptyState").style.display = "none";
+
+        if (
+          !Number.isInteger(jobId) ||
+          jobId < 1 ||
+          !Number.isFinite(dataSize) ||
+          dataSize < 0 ||
+          !Number.isFinite(deadline) ||
+          deadline <= 0
+        ) {
+          errorBox.textContent =
+            "Lütfen görev numarası, veri boyutu ve deadline değerlerini kontrol edin.";
+
+          errorBox.style.display = "block";
+          $("resultSubtitle").textContent = "Giriş hatası";
+          return;
+        }
+
+        $("submitBtn").disabled = true;
+        $("submitBtn").textContent = "Plan hesaplanıyor...";
+        $("resultSubtitle").textContent = "Plan hesaplanıyor...";
+
+        // Önceki sonucun yeni planla karışmasını önle.
+        $("kpiRegion").textContent = "—";
+        $("kpiCost").textContent = "—";
+        $("kpiTransfer").textContent = "—";
+        $("kpiCarbon").textContent = "—";
+
+        const params = new URLSearchParams({
+          data_region: $("region").value,
+          data_size_gb: String(dataSize),
+          deadline_minutes: String(deadline),
+          transfer_speed_mbps: "100"
+        });
+
+        try {
+
+          const response = await fetch(
+            `/jobs/${endpoint}/${jobId}?${params}`
+          );
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            const detail = typeof data.detail === "string"
+              ? data.detail
+              : JSON.stringify(data.detail ?? data);
+
+            throw new Error(
+              `HTTP ${response.status}: ${detail}`
+            );
+          }
+
+          const region =
+            regions[data.selected_region] ||
+            data.selected_region ||
+            "Bilinmiyor";
+
+          const carbon = mode === "live"
+            ? data.estimated_carbon_g
+            : data.carbon_selection_score_g;
+
+          // Ozet kartlari
+
+          $("kpiRegion").textContent = region;
+
+          $("kpiCost").textContent =
+            money(data.estimated_cost_usd);
+
+          $("kpiTransfer").textContent =
+            formatNumber(data.transfer_minutes, 3) + " dk";
+
+          $("kpiCarbon").textContent =
+            formatNumber(carbon, 4) + " g";
+
+          // Plan detaylari
+
+          $("selectedRegion").textContent =
+            `${data.selected_region} (${region})`;
+
+          $("startTime").textContent =
+            localTime(data.planned_start);
+
+          $("finishTime").textContent =
+            localTime(data.planned_finish);
+
+          $("planMode").textContent =
+            data.scheduling_mode ||
+            data.planning_mode ||
+            "—";
+
+          $("executionMode").textContent =
+            data.execution_mode === "planning_only"
+              ? "Yalnızca planlama"
+              : (data.execution_mode || "—");
+
+          // Karar aciklamasi
+
+          if (mode === "live") {
+            $("decisionNote").textContent =
+              "Balanced algoritması, karbon tahminleri, maliyet ve deadline kısıtlarını dikkate alarak bu planı oluşturdu.";
+          } else {
+            $("decisionNote").textContent =
+              "Uncertainty-Aware algoritması kullanıldı. Karbon karar puanı belirsizlik cezası içerebilir ve doğrudan ölçülmüş emisyon değildir.";
+          }
+
+          $("resultSubtitle").textContent =
+            "Plan başarıyla oluşturuldu";
+
+          $("details").classList.add("visible");
+
+        } catch (error) {
+
+          $("resultSubtitle").textContent =
+            "Plan oluşturulamadı";
+
+          errorBox.textContent = error.message;
+          errorBox.style.display = "block";
+
+        } finally {
+
+          $("submitBtn").disabled = false;
+          $("submitBtn").textContent = "⚡ Plan Oluştur";
+
+        }
+
+      });
+  </script>
+
+</body>
+</html>

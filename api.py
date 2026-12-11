@@ -2,6 +2,9 @@ from decision_engine import schedule_job_with_uncertainty
 from functools import lru_cache
 from typing import Literal
 
+from pathlib import Path
+from fastapi.responses import FileResponse
+
 from carbon_provider import fetch_forecast_dataframes
 import subprocess
 import time
@@ -648,3 +651,9 @@ def plan_uncertainty(
         "transfer_minutes": float(plan["transfer_min"]),
         "execution_mode": "planning_only"
     }
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(
+        Path(__file__).resolve().parent / "dashboard.html"
+    )
