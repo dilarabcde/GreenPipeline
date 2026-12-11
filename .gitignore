@@ -9,3 +9,8 @@ data/greenpipeline.db-shm
 data/greenpipeline.db-wal
 .env
 /data/aws_fargate_prices.json
+# Local forecast data and backups
+/data/forecast_evaluation.csv
+/data/forecast_evaluation.csv.bak
+/data/forecast_history.csv
+/data/forecast_history.csv.bak
