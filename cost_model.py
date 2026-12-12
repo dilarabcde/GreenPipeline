@@ -65,9 +65,52 @@ def calculate_total_cost(job, target_region):
     transfer = calculate_transfer_cost(job, target_region)
 
     return compute, transfer, compute + transfer
+def calculate_aws_cost(job, region, duration_seconds):
+    import math
 
+    if not math.isfinite(duration_seconds) or duration_seconds <= 0:
+        raise ValueError("Geçersiz görev süresi.")
 
+    price = PRICES[region]
 
+    billed_seconds = max(
+        math.ceil(duration_seconds), 60
+    )
+
+    hours = billed_seconds / 3600
+
+    cpu_cost = (
+        hours * job["cpu"] * price["arm_vcpu_hour"]
+    )
+
+    memory_cost = (
+        hours * job["memory_gb"]
+        * price["arm_memory_gb_hour"]
+    )
+
+    ipv4_cost = hours * 0.005
+
+    source = job["data_region"]
+    size_gb = job["data_size_bytes"] / 1_000_000_000
+
+    transfer_cost = (
+        0.0 if source == region
+        else size_gb * TRANSFER_RATES[(source, region)]
+    )
+
+    return {
+        "architecture": "ARM64",
+        "estimated_billed_seconds": billed_seconds,
+        "cpu_cost_usd": cpu_cost,
+        "memory_cost_usd": memory_cost,
+        "ipv4_cost_usd": ipv4_cost,
+        "transfer_cost_usd": transfer_cost,
+        "estimated_cost_usd": (
+            cpu_cost + memory_cost
+            + ipv4_cost + transfer_cost
+        ),
+        "actual_cost_usd": None
+    }
 if __name__ == "__main__":
     jobs = pd.read_csv("data/jobs_stress.csv")
     job = jobs.iloc[0]

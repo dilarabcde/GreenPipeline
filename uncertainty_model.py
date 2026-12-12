@@ -58,7 +58,31 @@ def load_region_errors():
 
     df = pd.read_csv(evaluation_path)
     history = pd.read_csv(history_path)
+    # Tarih sütunlarının veri tiplerini eşitle
+    date_columns = [
+        "recorded_at_utc",
+        "forecast_time_utc",
+        "issued_at_utc"
+    ]
 
+    for frame in (df, history):
+        for column in date_columns:
+            frame[column] = pd.to_datetime(
+                frame[column],
+                utc=True,
+                format="mixed",
+                errors="coerce"
+            )
+
+        frame["predicted_g_per_kwh"] = pd.to_numeric(
+            frame["predicted_g_per_kwh"],
+            errors="coerce"
+        )
+
+        frame.dropna(
+            subset=date_columns + ["predicted_g_per_kwh"],
+            inplace=True
+        )
     if df.empty or history.empty:
         return {}
 

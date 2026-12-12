@@ -95,6 +95,205 @@ def get_run(run_id):
         return dict(row) if row else None
     finally:
         db.close()
+def init_aws_db():
+    db = connect()
 
+    try:
+        with db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS aws_job_runs (
+                    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task_arn TEXT NOT NULL UNIQUE,
+                    source_region TEXT,
+                    execution_region TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    exit_code INTEGER,
+                    successful INTEGER,
+                    timed_out INTEGER,
 
+                    created_at TEXT,
+                    pull_started_at TEXT,
+                    pull_stopped_at TEXT,
+                    started_at TEXT,
+                    stopped_at TEXT,
+
+                    startup_seconds REAL,
+                    image_pull_seconds REAL,
+                    lifecycle_seconds REAL,
+
+                    data_size_bytes INTEGER,
+                    transfer_seconds REAL,
+                    transfer_speed_mbps REAL,
+                    processing_seconds REAL,
+
+                    dataset_sha256 TEXT,
+                    integrity_verified INTEGER,
+                    total_rows INTEGER,
+                    country_count INTEGER,
+                    year_count INTEGER,
+                    missing_country_count INTEGER,
+                    metrics_valid INTEGER,
+
+                    estimated_cost_usd REAL,
+                    actual_cost_usd REAL,
+                    estimated_carbon_g REAL,
+
+                    recorded_at TEXT NOT NULL
+                )
+            """)
+    finally:
+        db.close()
+def save_aws_run(task, metrics):
+    from datetime import datetime
+
+    def duration_seconds(start, end):
+        if not start or not end:
+            return None
+
+        return (
+            datetime.fromisoformat(end)
+            - datetime.fromisoformat(start)
+        ).total_seconds()
+
+    record = {
+        "task_arn": task["task_arn"],
+        "source_region": metrics.get("source_region"),
+        "execution_region": task["region"],
+        "status": task["status"],
+        "exit_code": task.get("exit_code"),
+        "successful": task.get("successful"),
+        "timed_out": task.get("timed_out"),
+
+        "created_at": task.get("created_at"),
+        "pull_started_at": task.get("pull_started_at"),
+        "pull_stopped_at": task.get("pull_stopped_at"),
+        "started_at": task.get("started_at"),
+        "stopped_at": task.get("stopped_at"),
+
+        "startup_seconds": duration_seconds(
+            task.get("created_at"),
+            task.get("started_at")
+        ),
+
+        "image_pull_seconds": duration_seconds(
+            task.get("pull_started_at"),
+            task.get("pull_stopped_at")
+        ),
+
+        "lifecycle_seconds": duration_seconds(
+            task.get("created_at"),
+            task.get("stopped_at")
+        ),
+
+        "data_size_bytes": metrics.get("data_size_bytes"),
+        "transfer_seconds": metrics.get("transfer_seconds"),
+        "transfer_speed_mbps": metrics.get("transfer_speed_mbps"),
+        "processing_seconds": metrics.get("processing_seconds"),
+
+        "dataset_sha256": metrics.get("dataset_sha256"),
+        "integrity_verified": metrics.get("integrity_verified"),
+        "total_rows": metrics.get("total_rows"),
+        "country_count": metrics.get("country_count"),
+        "year_count": metrics.get("year_count"),
+        "missing_country_count": metrics.get("missing_country_count"),
+        "metrics_valid": metrics.get("metrics_valid"),
+
+        "estimated_cost_usd": None,
+        "actual_cost_usd": None,
+        "estimated_carbon_g": None,
+
+        "recorded_at": now_utc()
+    }
+
+    columns = ", ".join(record.keys())
+    placeholders = ", ".join("?" for _ in record)
+
+    db = connect()
+
+    try:
+        with db:
+            db.execute(
+                f"""
+                INSERT INTO aws_job_runs ({columns})
+                VALUES ({placeholders})
+                ON CONFLICT(task_arn) DO NOTHING
+                """,
+                tuple(record.values())
+            )
+
+            row = db.execute(
+                "SELECT run_id FROM aws_job_runs WHERE task_arn = ?",
+                (task["task_arn"],)
+            ).fetchone()
+
+            return row["run_id"]
+
+    finally:
+        db.close()
+def list_aws_runs():
+    db = connect()
+
+    try:
+        rows = db.execute("""
+            SELECT *
+            FROM aws_job_runs
+            ORDER BY run_id DESC
+        """).fetchall()
+
+        return [dict(row) for row in rows]
+
+    finally:
+        db.close()
+def get_aws_benchmark(dataset_sha256, region):
+    db = connect()
+
+    try:
+        row = db.execute("""
+            SELECT
+                COUNT(*) AS sample_count,
+
+                AVG(startup_seconds)
+                    AS avg_startup_seconds,
+
+                MAX(startup_seconds)
+                    AS max_startup_seconds,
+
+                AVG(transfer_seconds)
+                    AS avg_transfer_seconds,
+
+                MAX(transfer_seconds)
+                    AS max_transfer_seconds,
+
+                AVG(processing_seconds)
+                    AS avg_processing_seconds,
+
+                MAX(processing_seconds)
+                    AS max_processing_seconds,
+
+                AVG(transfer_speed_mbps)
+                    AS avg_transfer_speed_mbps,
+
+                AVG(lifecycle_seconds)
+                    AS avg_lifecycle_seconds,
+
+                MAX(lifecycle_seconds)
+                    AS max_lifecycle_seconds
+
+            FROM aws_job_runs
+
+            WHERE dataset_sha256 = ?
+              AND execution_region = ?
+              AND successful = 1
+              AND metrics_valid = 1
+              AND integrity_verified = 1
+              AND status = 'STOPPED'
+              AND timed_out = 0
+
+        """, (dataset_sha256, region)).fetchone()
+
+        return dict(row)
+
+    finally:
+        db.close()
 init_db()
+init_aws_db()

@@ -672,3 +672,191 @@ def get_job_catalog():
     return jobs[columns].sort_values("job_id").to_dict(
         orient="records"
     )
+from database import list_aws_runs
+from aws_executor import check_region, REGION_CONFIGS
+
+
+@app.get("/aws/runs")
+def get_aws_runs():
+    return list_aws_runs()
+
+
+@app.get("/aws/regions")
+def get_aws_regions():
+    return [
+        {
+            "region": region,
+            "enabled": config["enabled"]
+        }
+        for region, config in REGION_CONFIGS.items()
+    ]
+
+@app.get("/aws/health/{region}")
+def aws_health(region: str):
+    if region not in REGION_CONFIGS:
+        raise HTTPException(
+            status_code=404,
+            detail="AWS bölgesi tanımlı değil."
+        )
+
+    return check_region(region)
+from aws_executor import start_task
+
+
+class AWSPlanRequest(BaseModel):
+    region: str
+
+import os
+from uuid import uuid4
+from threading import Lock
+from datetime import datetime, timezone
+
+from aws_planner import plan_aws_job
+
+from aws_executor import (
+    execute_aws_job,
+    validate_execution_window
+)
+
+
+AWS_PLANS = {}
+AWS_PLAN_LOCK = Lock()
+
+
+class AWSOptimizationRequest(BaseModel):
+    job_id: int = 1001
+    deadline: str
+    strategy: str = "uncertainty"
+    max_cost_usd: float = 0.25
+
+
+class AWSExecuteRequest(BaseModel):
+    plan_id: str
+    confirmed: bool = False
+
+
+@app.post("/aws/plan")
+def plan_aws_task(request: AWSOptimizationRequest):
+
+    try:
+        result = plan_aws_job(
+            job_id=request.job_id,
+            deadline=request.deadline,
+            strategy=request.strategy,
+            max_cost_usd=request.max_cost_usd
+        )
+
+        plan = result["plan"]
+        health = check_region(plan["region"])
+
+        if not health["ready"]:
+            raise HTTPException(
+                status_code=503,
+                detail="Seçilen AWS bölgesi hazır değil."
+            )
+
+        plan_id = uuid4().hex
+
+        with AWS_PLAN_LOCK:
+            AWS_PLANS[plan_id] = {
+                "plan": plan,
+                "status": "planned",
+                "created_at": datetime.now(
+                    timezone.utc
+                ).isoformat()
+            }
+
+        return {
+            "plan_id": plan_id,
+            **result
+        }
+
+    except HTTPException:
+        raise
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        )
+
+
+@app.post("/aws/execute")
+def execute_aws_task(request: AWSExecuteRequest):
+
+    if not request.confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail="Gerçek çalıştırma onayı gerekli."
+        )
+
+    if os.environ.get("AWS_EXECUTION_ENABLED") != "true":
+        raise HTTPException(
+            status_code=403,
+            detail="Gerçek AWS çalıştırması kapalı."
+        )
+
+    with AWS_PLAN_LOCK:
+
+        record = AWS_PLANS.get(request.plan_id)
+
+        if record is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Plan bulunamadı."
+            )
+
+        if record["status"] != "planned":
+            raise HTTPException(
+                status_code=409,
+                detail="Plan daha önce işleme alınmış."
+            )
+
+        plan = record["plan"]
+
+        try:
+            validate_execution_window(
+                scheduled_start=plan["scheduled_start"],
+                deadline=plan["deadline"],
+                required_seconds=plan["reserved_seconds"]
+            )
+
+        except ValueError as error:
+            raise HTTPException(
+                status_code=422,
+                detail=str(error)
+            )
+
+        record["status"] = "executing"
+
+    try:
+        result = execute_aws_job(
+            region=plan["region"],
+            confirmed=True,
+            client_token=request.plan_id
+        )
+
+        with AWS_PLAN_LOCK:
+            record["status"] = "processed"
+
+        return {
+            "plan_id": request.plan_id,
+            "plan": plan,
+            "execution": result
+        }
+
+    except Exception as error:
+
+        with AWS_PLAN_LOCK:
+            record["status"] = "execution_error"
+
+        raise HTTPException(
+            status_code=409,
+            detail=str(error)
+        )

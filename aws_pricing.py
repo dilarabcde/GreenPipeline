@@ -38,7 +38,11 @@ def fetch_aws_prices():
         for sku, product in data["products"].items():
             usage = product["attributes"].get("usagetype", "")
 
-            if usage.endswith("Fargate-vCPU-Hours:perCPU"):
+            if usage.endswith("Fargate-ARM-vCPU-Hours:perCPU"):
+                key = "arm_vcpu_hour"
+            elif usage.endswith("Fargate-ARM-GB-Hours"):
+                key = "arm_memory_gb_hour"
+            elif usage.endswith("Fargate-vCPU-Hours:perCPU"):
                 key = "vcpu_hour"
             elif usage.endswith("Fargate-GB-Hours"):
                 key = "memory_gb_hour"
@@ -51,7 +55,7 @@ def fetch_aws_prices():
                         dimension["pricePerUnit"]["USD"]
                     )
 
-        if set(prices) != {"vcpu_hour", "memory_gb_hour"}:
+        if set(prices) != {"vcpu_hour","memory_gb_hour","arm_vcpu_hour","arm_memory_gb_hour"}:
             raise ValueError(f"{name}: Fiyatlar eksik.")
 
         result[region] = {
