@@ -657,3 +657,18 @@ def dashboard():
     return FileResponse(
         Path(__file__).resolve().parent / "dashboard.html"
     )
+
+@app.get("/jobs/catalog")
+def get_job_catalog():
+    jobs = pd.read_csv("data/jobs_stress_fargate.csv")
+
+    columns = [
+        "job_id",
+        "cpu",
+        "memory_gb",
+        "duration_min"
+    ]
+
+    return jobs[columns].sort_values("job_id").to_dict(
+        orient="records"
+    )

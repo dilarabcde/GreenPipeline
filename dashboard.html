@@ -466,6 +466,7 @@
         birini seçin.
         </p>
 
+<div id="jobDetails" class="note" hidden></div>
           <label for="mode">Planlama algoritması</label>
           <select id="mode">
             <option value="live">Balanced</option>
@@ -529,7 +530,7 @@
           <div class="heading">
             <div class="symbol">🌍</div>
             <div>
-              <h2>Küresel Görünüm</h2>
+              <h2>Planlama Bölgeleri</h2>
               <p class="sub" style="margin-bottom:0">
                 Çok bölgeli bulut planlama sistemi
               </p>
@@ -581,7 +582,7 @@
           </div>
 
           <div class="kpi">
-            <span>💵 Tahmini Maliyet</span>
+            <span>💵 Tahmini AWS Maliyeti (USD)</span>
             <strong id="kpiCost">—</strong>
           </div>
 
@@ -675,16 +676,56 @@
       "eu-west-1": "Dublin"
     };
 
-    const jobSelect = document.getElementById("jobId");
 
-    for (let id = 1; id <= 100; id++) {
-    const option = document.createElement("option");
+const jobSelect = document.getElementById("jobId");
+const jobDetails = document.getElementById("jobDetails");
 
-    option.value = String(id);
-    option.textContent = `Görev ${id}`;
+let jobCatalog = [];
 
-    jobSelect.appendChild(option);
+async function loadJobs() {
+  try {
+    const response = await fetch("/jobs/catalog");
+
+    if (!response.ok) {
+      throw new Error("Gorevler yuklenemedi");
     }
+
+    jobCatalog = await response.json();
+
+    for (const job of jobCatalog) {
+      const option = document.createElement("option");
+
+      option.value = String(job.job_id);
+      option.textContent = `Görev ${job.job_id}`;
+
+      jobSelect.appendChild(option);
+    }
+
+  } catch (error) {
+    console.error(error);
+    alert("Görev kataloğuna ulaşılamadı.");
+  }
+}
+
+jobSelect.addEventListener("change", function () {
+  const job = jobCatalog.find(
+    item => String(item.job_id) === jobSelect.value
+  );
+
+  if (!job) {
+    jobDetails.hidden = true;
+    return;
+  }
+
+  jobDetails.textContent =
+    `CPU: ${job.cpu} vCPU  |  ` +
+    `RAM: ${job.memory_gb} GB  |  ` +
+    `Tahmini Süre: ${job.duration_min} dakika`;
+
+  jobDetails.removeAttribute("hidden");
+});
+
+loadJobs();
 
     function money(value) {
       const n = Number(value);
