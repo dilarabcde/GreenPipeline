@@ -297,8 +297,10 @@ def evaluate_forecasts():
 
     if OUTPUT_FILE.exists():
         previous = pd.read_csv(OUTPUT_FILE)
-
         for row in previous.itertuples(index=False):
+
+            if str(row.is_estimated).strip().lower() != "false":
+                continue
 
             existing.add((
                 row.recorded_at_utc,
@@ -306,10 +308,12 @@ def evaluate_forecasts():
                 row.forecast_time_utc,
                 row.issued_at_utc
             ))
+
     new_rows = []
     key = load_api_key()
 
     for row in ready.itertuples(index=False):
+
         identity = (
             row.recorded_at_utc,
             row.region,
@@ -353,7 +357,10 @@ def evaluate_forecasts():
             if returned_time != expected_time:
                 print("Saat uyusmazligi:", row.region)
                 continue
-
+            
+            if result.get("isEstimated") is not False:
+                print("Doğrulanmış veri bekleniyor:", row.region)
+                continue
             published = float(result["value"])
             predicted = float(row.predicted_g_per_kwh)
 

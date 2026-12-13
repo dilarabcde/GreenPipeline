@@ -233,7 +233,9 @@ def plan_aws_job(
     job_id,
     deadline,
     strategy="uncertainty",
-    max_cost_usd=0.25
+    max_cost_usd=0.25,
+    reference_time=None,
+    forecast_snapshot=None
 ):
     import math
     import pandas as pd
@@ -252,8 +254,18 @@ def plan_aws_job(
         raise ValueError("Geçersiz maliyet sınırı.")
 
     column = "Carbon intensity gCO₂eq/kWh (Life cycle)"
+    now = (
+        pd.Timestamp.now(tz="UTC")
+        if reference_time is None
+        else pd.Timestamp(reference_time)
+    )
 
-    now = pd.Timestamp.now(tz="UTC")
+    if now.tzinfo is None:
+        raise ValueError(
+            "Referans zamanı saat dilimi içermelidir."
+        )
+
+    now = now.tz_convert("UTC")
     deadline = pd.Timestamp(deadline)
 
     if deadline.tzinfo is None:
@@ -270,7 +282,14 @@ def plan_aws_job(
     if not candidates:
         raise ValueError("Planlanabilir AWS bölgesi bulunamadı.")
 
-    forecasts = fetch_forecast_dataframes()
+    forecasts = (
+        fetch_forecast_dataframes()
+        if forecast_snapshot is None
+        else {
+            region: frame.copy(deep=True)
+            for region, frame in forecast_snapshot.items()
+        }
+    )
 
     forecasts = {
         candidate["region"]: forecasts[candidate["region"]]
