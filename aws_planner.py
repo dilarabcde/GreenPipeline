@@ -118,6 +118,117 @@ def build_aws_candidates(job_id):
         })
 
     return candidates
+def select_multi_objective_plan(
+    plans,
+    cost_weight=1 / 3,
+    carbon_weight=1 / 3,
+    time_weight=1 / 3
+):
+    import math
+    import pandas as pd
+
+    if not plans:
+        raise ValueError("Uygun plan bulunamadı.")
+
+    weights = [
+        cost_weight,
+        carbon_weight,
+        time_weight
+    ]
+
+    if any(
+        not math.isfinite(w) or w < 0
+        for w in weights
+    ):
+        raise ValueError("Geçersiz kriter ağırlığı.")
+
+    total_weight = sum(weights)
+
+    if total_weight <= 0:
+        raise ValueError("Ağırlık toplamı pozitif olmalıdır.")
+
+    cost_weight /= total_weight
+    carbon_weight /= total_weight
+    time_weight /= total_weight
+
+    costs = [
+        p["estimated_cost_usd"]
+        for p in plans
+    ]
+
+    carbons = [
+        p["risk_adjusted_intensity"]
+        for p in plans
+    ]
+
+    finishes = [
+        pd.Timestamp(
+            p["estimated_finish"]
+        ).timestamp()
+        for p in plans
+    ]
+
+    if not all(
+        math.isfinite(v)
+        for v in costs + carbons + finishes
+    ):
+        raise ValueError("Geçersiz aday metrikleri.")
+
+    def normalize(value, values):
+
+        minimum = min(values)
+        maximum = max(values)
+
+        if maximum == minimum:
+            return 0.0
+
+        return (
+            (value - minimum)
+            / (maximum - minimum)
+        )
+
+    scored_plans = []
+
+    for plan, cost, carbon, finish in zip(
+        plans, costs, carbons, finishes
+    ):
+
+        normalized_cost = normalize(
+            cost, costs
+        )
+
+        normalized_carbon = normalize(
+            carbon, carbons
+        )
+
+        normalized_time = normalize(
+            finish, finishes
+        )
+
+        score = (
+            cost_weight * normalized_cost
+            + carbon_weight * normalized_carbon
+            + time_weight * normalized_time
+        )
+
+        scored_plans.append({
+            **plan,
+            "normalized_cost": normalized_cost,
+            "normalized_carbon": normalized_carbon,
+            "normalized_time": normalized_time,
+            "optimization_score": score
+        })
+
+    return min(
+        scored_plans,
+        key=lambda p: (
+            p["optimization_score"],
+            p["risk_adjusted_intensity"],
+            p["estimated_cost_usd"],
+            p["estimated_finish"],
+            p["region"]
+        )
+    )
 def plan_aws_job(
     job_id,
     deadline,
@@ -130,7 +241,11 @@ def plan_aws_job(
     from carbon_provider import fetch_forecast_dataframes
     from uncertainty_model import prepare_uncertainty_carbon_data
 
-    if strategy not in ("balanced", "uncertainty"):
+    if strategy not in (
+        "balanced",
+        "multi_objective",
+        "uncertainty"
+    ):
         raise ValueError("Geçersiz planlama stratejisi.")
 
     if not math.isfinite(max_cost_usd) or max_cost_usd <= 0:
@@ -169,7 +284,10 @@ def plan_aws_job(
     adjusted = forecasts
     mode = "balanced"
 
-    if strategy == "uncertainty":
+    if strategy == "multi_objective":
+        mode = "multi_objective"
+
+    elif strategy == "uncertainty":
         adjusted, mode = prepare_uncertainty_carbon_data(
             forecasts
         )
@@ -269,59 +387,92 @@ def plan_aws_job(
             "Deadline, maliyet ve karbon verisi "
             "koşullarını sağlayan plan bulunamadı."
         )
-
     cheapest = min(
         plan["estimated_cost_usd"] for plan in plans
     )
 
-    affordable = [
-        plan for plan in plans
-        if plan["estimated_cost_usd"] <= cheapest * 1.10
-    ]
+    if mode in (
+        "multi_objective",
+        "uncertainty_adjusted"
+    ):
+        affordable = plans
+        feasible = plans
 
-    fastest = min(
-        pd.Timestamp(plan["estimated_finish"])
-        for plan in affordable
-    )
-
-    feasible = [
-        plan for plan in affordable
-        if pd.Timestamp(plan["estimated_finish"])
-        <= fastest + pd.Timedelta(minutes=5)
-    ]
-
-    selected = min(
-        feasible,
-        key=lambda plan: (
-            plan["risk_adjusted_intensity"],
-            plan["estimated_cost_usd"],
-            plan["estimated_finish"]
+        selected = select_multi_objective_plan(
+            feasible
         )
-    )
+
+        cost_limit = max_cost_usd
+        cost_tolerance = None
+        delay_tolerance = None
+
+    else:
+
+        cost_limit = cheapest * 1.10
+        cost_tolerance = 10
+        delay_tolerance = 5
+
+        affordable = [
+            plan for plan in plans
+            if plan["estimated_cost_usd"] <= cost_limit
+        ]
+
+        fastest = min(
+            pd.Timestamp(plan["estimated_finish"])
+            for plan in affordable
+        )
+
+        feasible = [
+            plan for plan in affordable
+            if pd.Timestamp(plan["estimated_finish"])
+            <= fastest + pd.Timedelta(minutes=5)
+        ]
+
+        selected = min(
+            feasible,
+            key=lambda plan: (
+                plan["risk_adjusted_intensity"],
+                plan["estimated_cost_usd"],
+                plan["estimated_finish"]
+            )
+        )
+
     return {
         "plan": selected,
         "mode": mode,
         "candidate_count": len(plans),
         "feasible_count": len(feasible),
+
         "eligible_region_count": len({
             plan["region"] for plan in plans
         }),
+
         "decision_details": {
             "minimum_cost_usd": cheapest,
-            "cost_limit_usd": cheapest * 1.10,
-            "cost_tolerance_percent": 10,
-            "delay_tolerance_minutes": 5,
-            "cost_filtered_count": len(plans) - len(affordable),
-            "time_filtered_count": len(affordable) - len(feasible),
+            "cost_limit_usd": cost_limit,
+            "cost_tolerance_percent": cost_tolerance,
+            "delay_tolerance_minutes": delay_tolerance,
+
+            "cost_filtered_count":
+                len(plans) - len(affordable),
+
+            "time_filtered_count":
+                len(affordable) - len(feasible),
+
             "evaluated_plans": [
                 {
                     **plan,
+
                     "cost_eligible": plan in affordable,
                     "final_eligible": plan in feasible,
-                    "selected": plan is selected
+
+                    "selected": (
+                        plan["region"] == selected["region"]
+                        and plan["scheduled_start"]
+                            == selected["scheduled_start"]
+                    )
                 }
                 for plan in plans
             ]
         }
-    
     }

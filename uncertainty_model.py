@@ -50,6 +50,9 @@ def calculate_region_uncertainties(errors_by_region):
     return uncertainties
 
 def load_region_errors():
+
+    import numpy as np
+
     evaluation_path = Path("data/forecast_evaluation.csv")
     history_path = Path("data/forecast_history.csv")
 
@@ -58,15 +61,19 @@ def load_region_errors():
 
     df = pd.read_csv(evaluation_path)
     history = pd.read_csv(history_path)
-    # Tarih sütunlarının veri tiplerini eşitle
+
     date_columns = [
         "recorded_at_utc",
         "forecast_time_utc",
         "issued_at_utc"
     ]
 
-    for frame in (df, history):
+    def clean_frame(frame):
+
+        frame = frame.copy()
+
         for column in date_columns:
+
             frame[column] = pd.to_datetime(
                 frame[column],
                 utc=True,
@@ -79,10 +86,18 @@ def load_region_errors():
             errors="coerce"
         )
 
-        frame.dropna(
-            subset=date_columns + ["predicted_g_per_kwh"],
-            inplace=True
+        frame = frame.dropna(
+            subset=date_columns + ["predicted_g_per_kwh"]
         )
+
+        return frame[
+            np.isfinite(frame["predicted_g_per_kwh"])
+            & (frame["predicted_g_per_kwh"] >= 0)
+        ]
+
+    df = clean_frame(df)
+    history = clean_frame(history)
+
     if df.empty or history.empty:
         return {}
 
@@ -93,21 +108,14 @@ def load_region_errors():
         "predicted_g_per_kwh",
         "issued_at_utc"
     ]
-    recorded = pd.to_datetime(
-        history["recorded_at_utc"],
-        utc=True, format="mixed", errors="coerce"
-    )
-    issued = pd.to_datetime(
-        history["issued_at_utc"],
-        utc=True, format="mixed", errors="coerce"
-    )
-    target = pd.to_datetime(
-        history["forecast_time_utc"],
-        utc=True, format="mixed", errors="coerce"
-    )
 
     valid_history = history[
-        (recorded < target) & (issued < target)
+        (history["recorded_at_utc"]
+         < history["forecast_time_utc"])
+        & (history["issued_at_utc"]
+           < history["forecast_time_utc"])
+        & (history["issued_at_utc"]
+           <= history["recorded_at_utc"])
     ]
 
     df = df.merge(
@@ -123,20 +131,49 @@ def load_region_errors():
         .str.lower()
     )
 
-    df = df[estimated == "false"]
+    df = df[estimated == "false"].copy()
+
+    df["published_g_per_kwh"] = pd.to_numeric(
+        df["published_g_per_kwh"],
+        errors="coerce"
+    )
+
+    df = df[
+        np.isfinite(df["published_g_per_kwh"])
+        & (df["published_g_per_kwh"] >= 0)
+    ].copy()
+
+    now = pd.Timestamp.now(tz="UTC")
+
+    df = df[
+        df["forecast_time_utc"]
+        + pd.Timedelta(hours=1) <= now
+    ].copy()
+
+    df["absolute_error_g_per_kwh"] = (
+        df["predicted_g_per_kwh"]
+        - df["published_g_per_kwh"]
+    ).abs()
+
+    df = df.sort_values(
+        ["recorded_at_utc", "issued_at_utc"]
+    )
+
+    df = df.drop_duplicates(
+        subset=["region", "forecast_time_utc"],
+        keep="last"
+    )
 
     errors_by_region = {}
 
     for region, group in df.groupby("region"):
-        errors = pd.to_numeric(
-            group["absolute_error_g_per_kwh"],
-            errors="coerce"
-        ).dropna()
 
-        errors = errors[errors >= 0]
+        errors = group[
+            "absolute_error_g_per_kwh"
+        ].tolist()
 
-        if not errors.empty:
-            errors_by_region[region] = errors.tolist()
+        if errors:
+            errors_by_region[region] = errors
 
     return errors_by_region
 
@@ -357,3 +394,71 @@ def evaluate_forecasts():
             writer.writerows(new_rows)
 
     print("Yeni karsilastirma:", len(new_rows))
+def collect_forecast_data(interval_seconds=3600):
+
+    import time
+    from datetime import datetime, timezone
+    from carbon_provider import save_forecasts
+
+    print("GreenPipeline veri toplama başlatıldı.")
+    print("Durdurmak için Control + C kullanın.")
+
+    try:
+
+        while True:
+
+            print("\n" + "=" * 50)
+            print("Kontrol zamanı:",
+                  datetime.now(timezone.utc))
+
+            try:
+                save_forecasts()
+            except Exception as error:
+                print("Tahmin kaydetme hatası:", error)
+
+            try:
+                evaluate_forecasts()
+            except Exception as error:
+                print("Değerlendirme hatası:", error)
+
+            try:
+                errors = load_region_errors()
+
+                for region in REGIONS:
+
+                    values = errors.get(region, [])
+
+                    print(f"{region}: {len(values)}/30")
+
+                    if values:
+                        mae = sum(values) / len(values)
+                        print("MAE:", round(mae, 4))
+
+            except Exception as error:
+                print("İstatistik hatası:", error)
+
+            print("Sonraki kontrol: 60 dakika sonra")
+
+            time.sleep(interval_seconds)
+
+    except KeyboardInterrupt:
+
+        print("\nVeri toplama durduruldu.")
+        print("Daha önce kaydedilen veriler korunuyor.")
+
+
+if __name__ == "__main__":
+
+    import argparse
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--collect",
+        action="store_true"
+    )
+
+    args = parser.parse_args()
+
+    if args.collect:
+        collect_forecast_data()

@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+  <link rel="icon" href="data:,">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GreenPipeline | Cloud Optimization</title>
@@ -400,6 +401,7 @@ footer {
                           Algoritma seçiniz
                       </option>
                       <option value="balanced">Balanced</option>
+                      <option value="multi_objective">Multi-Objective</option>
                       <option value="uncertainty">Uncertainty-Aware</option>
                   </select>
 
@@ -821,12 +823,16 @@ el("planningForm").addEventListener("submit", async event => {
 
             for (const candidate of d.evaluated_plans) {
 
-                const reason = candidate.selected
-                    ? "Seçildi"
-                    : !candidate.cost_eligible
-                        ? "Maliyet sınırı"
-                        : !candidate.final_eligible
-                            ? "Süre sınırı"
+        const reason = candidate.selected
+            ? "Seçildi"
+            : !candidate.cost_eligible
+                ? "Maliyet toleransı"
+                : !candidate.final_eligible
+                    ? "Zaman toleransı"
+                    : result.mode === "multi_objective"
+                        ? "Çok kriterli skor"
+                        : result.mode === "uncertainty_adjusted"
+                            ? "Belirsizlik düzeltilmiş karbon"
                             : "Karbon sıralaması / eşitlik";
 
                 addRow(el("decisionTable"), [
