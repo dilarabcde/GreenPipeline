@@ -39,9 +39,16 @@ s3.download_file(
 transfer_time = time.perf_counter() - start
 
 file_size = INPUT_FILE.stat().st_size
-actual_sha256 = hashlib.sha256(
-    INPUT_FILE.read_bytes()
-).hexdigest()
+hasher = hashlib.sha256()
+
+with INPUT_FILE.open("rb") as file:
+
+    for chunk in iter(
+        lambda: file.read(1024 * 1024), b""
+    ):
+        hasher.update(chunk)
+
+actual_sha256 = hasher.hexdigest()
 
 if actual_sha256 != EXPECTED_SHA256:
     raise RuntimeError("Veri bütünlüğü doğrulanamadı.")

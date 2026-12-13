@@ -263,7 +263,8 @@ def plan_aws_job(
 
     if deadline <= now:
         raise ValueError("Deadline geçmişte olamaz.")
-
+    job = get_aws_job(job_id)
+    timeout_seconds = job.get("timeout_seconds", 120)
     candidates = build_aws_candidates(job_id)
 
     if not candidates:
@@ -334,7 +335,7 @@ def plan_aws_job(
 
         duration = candidate["estimated_duration_seconds"]
 
-        reserved_seconds = max(duration, 120)
+        reserved_seconds = max(duration, timeout_seconds)
 
         latest_start = deadline - pd.Timedelta(
             seconds=reserved_seconds

@@ -45,9 +45,33 @@ AWS_JOB_CATALOG[1003] = {
     ),
     "enabled": True
 }
+AWS_JOB_CATALOG[1004] = {
+    **AWS_JOB_CATALOG[1002],
+    "job_id": 1004,
+    "name": "GZIP Compression - Small Dataset",
+    "image": "greenpipeline-external:aws-v4",
+    "image_version": "aws-v4",
+    "task_definition": "greenpipeline-external:4",
+    "enabled": True
+}
+
+AWS_JOB_CATALOG[1005] = {
+    **AWS_JOB_CATALOG[1004],
+    "job_id": 1005,
+    "name": "GZIP Compression - Large Dataset",
+    "data_size_bytes": 197567950,
+    "dataset_key": (
+        "datasets/pageviews-20250101-120000.txt"
+    ),
+    "dataset_sha256": (
+        "b7b675bc0fe52c21a0fc0b293985480f"
+        "c1114f525e3fe809eb378f0fdcaffe86"
+    ),
+    "timeout_seconds": 300,
+    "enabled": True
+}
 def get_aws_job(job_id):
     job = AWS_JOB_CATALOG.get(job_id)
-
     if job is None:
         raise ValueError("AWS görevi bulunamadı.")
 

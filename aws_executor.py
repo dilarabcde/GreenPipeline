@@ -595,7 +595,7 @@ def execute_aws_job(
         raise ValueError("Görev tokeni gerekli.")
 
     job = get_aws_job(job_id)
-
+    timeout_seconds = job.get("timeout_seconds", 120)
     with execution_guard():
 
         if scheduled_start is None or deadline is None:
@@ -606,7 +606,7 @@ def execute_aws_job(
         validate_execution_window(
             scheduled_start=scheduled_start,
             deadline=deadline,
-            required_seconds=max(120, required_seconds)
+            required_seconds=max(timeout_seconds, required_seconds)
         )
 
         execution = start_task(
@@ -621,7 +621,7 @@ def execute_aws_job(
         task = wait_for_task(
             region,
             task_arn,
-            timeout_seconds=120
+            timeout_seconds=timeout_seconds
         )
 
         task.update({
@@ -657,59 +657,6 @@ def execute_aws_job(
             "run_id": run_id,
             "job_id": job_id,
             "workload": job["workload"],
-            "region": region,
-            "task_arn": task_arn,
-            "successful": (
-                task["successful"]
-                and metrics.get("metrics_valid", False)
-            ),
-            "task": task,
-            "metrics": metrics
-        }
-
-    if confirmed is not True:
-        raise ValueError("Gerçek çalıştırma onayı gerekli.")
-
-    if not client_token:
-        raise ValueError("Görev tokeni gerekli.")
-
-    from database import save_aws_run
-
-    with execution_guard():
-        if scheduled_start is None or deadline is None:
-            raise ValueError(
-                "Planlanan başlangıç ve deadline gerekli."
-            )
-
-        validate_execution_window(
-            scheduled_start=scheduled_start,
-            deadline=deadline,
-            required_seconds=max(120, required_seconds)
-        )
-        execution = start_task(
-            region=region,
-            dry_run=False,
-            client_token=client_token
-        )
-
-        task_arn = execution["task_arn"]
-
-        task = wait_for_task(
-            region,
-            task_arn,
-            timeout_seconds=120
-        )
-
-        metrics = {}
-
-        if task["successful"]:
-            logs = get_task_logs(region, task_arn)
-            metrics = parse_task_metrics(logs)
-
-        run_id = save_aws_run(task, metrics)
-
-        return {
-            "run_id": run_id,
             "region": region,
             "task_arn": task_arn,
             "successful": (

@@ -50,20 +50,30 @@ def analyze_csv():
     print("Farklı yıl sayısı:", len(years))
     print("Ülkesi eksik kayıt:", missing_country)
 
-
 def compress_file():
 
-    output = Path("/input/owid_energy.csv.gz")
+    output = INPUT_FILE.with_name(
+        INPUT_FILE.name + ".gz"
+    )
 
     original_size = INPUT_FILE.stat().st_size
+
+    if original_size <= 0:
+        raise RuntimeError("Girdi dosyası boş.")
 
     start = time.perf_counter()
 
     with INPUT_FILE.open("rb") as source:
+
         with gzip.open(
             output, "wb", compresslevel=6
         ) as target:
-            shutil.copyfileobj(source, target)
+
+            shutil.copyfileobj(
+                source,
+                target,
+                length=1024 * 1024
+            )
 
     compression_seconds = time.perf_counter() - start
 
@@ -73,14 +83,27 @@ def compress_file():
         1 - compressed_size / original_size
     ) * 100
 
-    with gzip.open(output, "rb") as file:
-        restored_hash = hashlib.sha256(
-            file.read()
-        ).hexdigest()
+    restored_hasher = hashlib.sha256()
 
-    original_hash = hashlib.sha256(
-        INPUT_FILE.read_bytes()
-    ).hexdigest()
+    with gzip.open(output, "rb") as file:
+
+        for chunk in iter(
+            lambda: file.read(1024 * 1024), b""
+        ):
+            restored_hasher.update(chunk)
+
+    restored_hash = restored_hasher.hexdigest()
+
+    original_hasher = hashlib.sha256()
+
+    with INPUT_FILE.open("rb") as file:
+
+        for chunk in iter(
+            lambda: file.read(1024 * 1024), b""
+        ):
+            original_hasher.update(chunk)
+
+    original_hash = original_hasher.hexdigest()
 
     if restored_hash != original_hash:
         raise RuntimeError(
@@ -93,6 +116,7 @@ def compress_file():
     print("Sıkıştırma süresi (sn):",
           round(compression_seconds, 6))
     print("Sıkıştırma bütünlüğü: DOĞRULANDI")
+
 def process_images():
 
     output_dir = Path("/input/processed_images")
