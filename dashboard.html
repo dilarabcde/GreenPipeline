@@ -2,915 +2,1064 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GreenPipeline | Karbon Duyarlı Planlama</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GreenPipeline | Cloud Optimization</title>
 
-  <style>
-    :root {
-      --green: #176c49;
-      --deep: #133d30;
-      --pale: #eaf5eb;
-      --bg: #f5f8f5;
-      --line: #d9e5dc;
-      --muted: #60736a;
-      --shadow: 0 8px 26px rgba(23, 66, 44, 0.07);
-    }
+<style>
+:root {
+    --primary: #166548;
+    --dark: #123d30;
+    --light: #e8f3ec;
+    --background: #f4f7f4;
+    --border: #dfe9e2;
+    --muted: #728078;
+    --white: #ffffff;
+}
 
-    * {
-      box-sizing: border-box;
-    }
+* { box-sizing: border-box; }
 
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--deep);
-      font: 15px/1.55 system-ui, sans-serif;
-    }
+body {
+    margin: 0;
+    background: var(--background);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--dark);
+    font-size: 14px;
+}
 
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
+header {
+    background: white;
+    border-bottom: 1px solid var(--border);
+}
 
-    .top {
-      background: white;
-      border-bottom: 1px solid var(--line);
-    }
+nav {
+    max-width: 1300px;
+    margin: auto;
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
 
-    .top-inner {
-      max-width: 1180px;
-      margin: auto;
-      padding: 17px 25px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 20px;
-    }
+.brand {
+    font-size: 23px;
+    font-weight: 800;
+}
 
-    .brand {
-      font-size: 24px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+nav a {
+    color: var(--primary);
+    text-decoration: none;
+    margin-left: 22px;
+    font-weight: 600;
+}
 
-    nav {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+main {
+    max-width: 1300px;
+    margin: auto;
+    padding: 32px 28px;
+}
 
-    nav a {
-      padding: 9px 13px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
-    }
+.hero {
+    margin-bottom: 26px;
+}
 
-    nav a:hover,
-    nav a.active {
-      background: var(--pale);
-      color: var(--green);
-    }
+.eyebrow {
+    display: inline-block;
+    background: var(--light);
+    color: var(--primary);
+    padding: 7px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
 
-    .page {
-      max-width: 1180px;
-      margin: auto;
-      padding: 30px 25px 55px;
-    }
+h1 {
+    font-size: 34px;
+    margin: 15px 0 8px;
+    letter-spacing: -1px;
+}
 
-    .hero {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 22px;
-      padding: 15px 0 30px;
-    }
+h2 {
+    font-size: 19px;
+    margin: 0 0 8px;
+}
 
-    .eyebrow {
-      display: inline-block;
-      background: var(--pale);
-      color: var(--green);
-      border-radius: 30px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 700;
-    }
+h3 {
+    font-size: 15px;
+    margin: 0 0 10px;
+}
 
-    h1 {
-      font-size: clamp(26px, 3vw, 38px);
-      line-height: 1.2;
-      margin: 15px 0 10px;
-      max-width: 700px;
-    }
+p {
+    line-height: 1.65;
+}
 
-    .hero p {
-      color: var(--muted);
-      margin: 0;
-      max-width: 650px;
-    }
+.muted {
+    color: var(--muted);
+    font-size: 13px;
+}
 
-    .globe {
-      flex: 0 0 180px;
-      height: 160px;
-      display: grid;
-      place-items: center;
-      font-size: 100px;
-      background: radial-gradient(
-        circle,
-        #e1f2e4,
-        transparent 72%
-      );
-    }
+.card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 8px 25px rgba(20, 60, 40, .035);
+}
 
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(290px, 385px) minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
-    }
+.regions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 22px;
+}
 
-    .card {
-      background: white;
-      border: 1px solid #e8eee9;
-      border-radius: 18px;
-      padding: 23px;
-      box-shadow: var(--shadow);
-    }
+.region-card {
+    border-top: 3px solid var(--primary);
+}
 
-    h2 {
-      margin: 0;
-      font-size: 20px;
-    }
+.region-code {
+    color: var(--muted);
+    font-size: 12px;
+}
 
-    .sub {
-      color: var(--muted);
-      font-size: 13px;
-      margin: 5px 0 18px;
-    }
+.region-status {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--primary);
+}
 
-    .heading {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+.layout {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+}
 
-    .symbol {
-      display: grid;
-      place-items: center;
-      background: var(--pale);
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      font-size: 22px;
-      flex-shrink: 0;
-    }
+.stack {
+    display: grid;
+    gap: 20px;
+}
 
-    label {
-      display: block;
-      margin: 15px 0 6px;
-      font-size: 13px;
-      font-weight: 650;
-    }
+label {
+    display: block;
+    font-weight: 650;
+    margin: 19px 0 8px;
+    font-size: 13px;
+}
 
-    input,
-    select {
-      width: 100%;
-      padding: 11px 12px;
-      background: white;
-      color: var(--deep);
-      border: 1px solid #cbdad0;
-      border-radius: 9px;
-      font: inherit;
-      min-height: 44px;
-    }
+select, input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cedbd2;
+    border-radius: 8px;
+    background: white;
+    color: var(--dark);
+    font-size: 14px;
+}
 
-    input:focus,
-    select:focus {
-      outline: 2px solid #a3d6b6;
-      outline-offset: 1px;
-    }
+button {
+    background: var(--primary);
+    border: 0;
+    color: white;
+    font-weight: 650;
+    padding: 13px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+}
 
-    button {
-      width: 100%;
-      margin-top: 23px;
-      padding: 13px;
-      border: none;
-      border-radius: 10px;
-      background: var(--green);
-      color: white;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
+button:hover {
+    background: #104d37;
+}
 
-    button:hover {
-      background: #11583d;
-    }
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
 
-    button:disabled {
-      opacity: 0.55;
-      cursor: wait;
-    }
+.full {
+    width: 100%;
+    margin-top: 20px;
+}
 
-    .info {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 13px;
-    }
+.secondary {
+    color: var(--primary);
+    background: var(--light);
+}
 
-    .region-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 9px;
-      margin-top: 15px;
-    }
+.secondary:hover {
+    background: #d6eadc;
+}
 
-    .region {
-      background: #fbfdfb;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px 10px;
-    }
+.note {
+    padding: 13px;
+    background: var(--light);
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 15px;
+}
 
-    .region .flag {
-      font-size: 21px;
-    }
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+}
 
-    .region strong {
-      display: block;
-      margin-top: 5px;
-      font-size: 14px;
-    }
+.metric {
+    background: #f6f9f6;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+}
 
-    .region small {
-      display: block;
-      color: var(--muted);
-      font-size: 11px;
-      overflow-wrap: anywhere;
-    }
+.metric-label {
+    color: var(--muted);
+    font-size: 12px;
+}
 
-    .note {
-      background: var(--pale);
-      color: #2c6448;
-      border-radius: 10px;
-      padding: 12px;
-      font-size: 12px;
-      margin-top: 15px;
-    }
+.metric-value {
+    display: block;
+    margin-top: 10px;
+    font-size: 24px;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
 
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin: 15px 0;
-    }
+.details {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-top: 18px;
+}
 
-    .kpi {
-      background: white;
-      border: 1px solid #e8eee9;
-      border-radius: 13px;
-      padding: 16px;
-      box-shadow: var(--shadow);
-    }
+.detail {
+    font-size: 13px;
+    background: #f8faf8;
+    padding: 12px;
+    border-radius: 8px;
+}
 
-    .kpi span {
-      display: block;
-      color: var(--muted);
-      font-size: 12px;
-    }
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
 
-    .kpi strong {
-      display: block;
-      margin-top: 7px;
-      font-size: 19px;
-      overflow-wrap: anywhere;
-    }
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 14px;
+    white-space: nowrap;
+    font-size: 12px;
+}
 
-    .result-empty {
-      margin-top: 18px;
-      padding: 18px;
-      background: #f4f8f5;
-      color: var(--muted);
-      border-radius: 10px;
-      font-size: 13px;
-    }
+th {
+    text-align: left;
+    color: var(--muted);
+    background: #f5f8f5;
+}
 
-    .result-details {
-      display: none;
-      margin-top: 18px;
-    }
+th, td {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
+}
 
-    .result-details.visible {
-      display: block;
-    }
+.status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #edf0ee;
+    font-size: 11px;
+    font-weight: 650;
+}
 
-    .selected {
-      background: var(--pale);
-      padding: 15px;
-      border-radius: 11px;
-    }
+.status.good {
+    color: #166548;
+    background: #def2e5;
+}
 
-    .selected small {
-      display: block;
-      color: #4a705a;
-    }
+.status.pending {
+    color: #956200;
+    background: #fff2d2;
+}
 
-    .selected strong {
-      display: block;
-      margin-top: 4px;
-      font-size: 18px;
-    }
+.status.bad {
+    color: #a62929;
+    background: #fce4e4;
+}
 
-    .details {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 13px;
-      margin-top: 16px;
-    }
+.section {
+    margin-top: 22px;
+}
 
-    .details div {
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--line);
-    }
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+}
 
-    .details span {
-      display: block;
-      color: var(--muted);
-      font-size: 12px;
-    }
+.message {
+    color: var(--primary);
+    font-size: 13px;
+}
 
-    .details strong {
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
+footer {
+    text-align: center;
+    padding: 30px;
+    color: var(--muted);
+    font-size: 12px;
+}
 
-    .error {
-      display: none;
-      background: #fff0ef;
-      color: #9b2922;
-      padding: 12px;
-      border-radius: 10px;
-      margin-top: 15px;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-
-    .foot {
-      text-align: center;
-      color: var(--muted);
-      font-size: 12px;
-      margin-top: 28px;
-    }
-
-    @media (max-width: 800px) {
-      .layout {
-        grid-template-columns: 1fr;
-      }
-
-      .top-inner {
-        flex-wrap: wrap;
-      }
-
-      .globe {
-        display: none;
-      }
-    }
-
-    @media (max-width: 490px) {
-      .page {
-        padding: 18px 13px;
-      }
-
-      .card {
-        padding: 18px;
-      }
-
-      .region-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .details {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
+@media (max-width: 850px) {
+    .layout { grid-template-columns: 1fr; }
+    .regions { grid-template-columns: 1fr; }
+    h1 { font-size: 27px; }
+    main { padding: 20px 15px; }
+}
+</style>
 </head>
 
 <body>
 
-  <header class="top">
-    <div class="top-inner">
-      <a class="brand" href="/">
-        <span>🌿</span>
-        <span>GreenPipeline</span>
-      </a>
+<header>
+    <nav>
+        <div class="brand">🌿 GreenPipeline</div>
+        <div>
+            <a href="#planner">Planlama</a>
+            <a href="#experiments">Deneyler</a>
+            <a href="/docs" target="_blank" rel="noopener">API Docs</a>
+        </div>
+    </nav>
+</header>
 
-      <nav>
-        <a href="#planner" class="active">Dashboard</a>
-        <a href="/docs" target="_blank">API Docs</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="page">
+<main>
 
     <section class="hero">
-      <div>
         <span class="eyebrow">
-          🌍 Küresel vizyon · 3 Avrupa AWS bölgesinde pilot
+            Cloud Computing · Carbon-Aware Scheduling
         </span>
 
         <h1>Karbon Duyarlı Bulut İş Planlama</h1>
 
-        <p>
-          GreenPipeline, bulut görevlerini karbon yoğunluğu,
-          tahmini maliyet ve teslim süresine göre uygun
-          AWS bölgelerinde planlar.
+        <p class="muted">
+            Gerçek AWS performans ölçümleri, canlı karbon
+            tahminleri ve maliyet verileriyle çok bölgeli
+            görev optimizasyonu.
         </p>
-      </div>
-
-      <div class="globe">🌍</div>
     </section>
 
-    <div class="layout">
+    <section class="regions">
 
-      <!-- GOREV PLANLAMA -->
-
-      <section class="card" id="planner">
-
-        <div class="heading">
-          <div class="symbol">⚙️</div>
-          <div>
-            <h2>Görev Planlama</h2>
-            <p class="sub" style="margin-bottom:0">
-              Yeni bir görev için plan oluşturun.
-            </p>
-          </div>
+        <div class="card region-card">
+            <h2>🇩🇪 Frankfurt</h2>
+            <div class="region-code">eu-central-1</div>
+            <div class="region-status" id="health-central">
+                Durum kontrol ediliyor...
+            </div>
         </div>
 
-        <form id="planningForm">
-
-
-        <label for="jobId">Hazır Görev Seç</label>
-        <select id="jobId" required>
-        <option value="" selected disabled>
-            Bir görev seçin
-        </option>
-        </select>
-
-        <p class="info">
-        Önceden tanımlanmış 100 test görevinden
-        birini seçin.
-        </p>
-
-<div id="jobDetails" class="note" hidden></div>
-          <label for="mode">Planlama algoritması</label>
-          <select id="mode">
-            <option value="live">Balanced</option>
-            <option value="uncertainty">
-              Uncertainty-Aware
-            </option>
-          </select>
-
-          <label for="region">Verinin bulunduğu bölge</label>
-          <select id="region">
-            <option value="eu-central-1">
-              🇩🇪 Frankfurt
-            </option>
-            <option value="eu-north-1">
-              🇸🇪 Stockholm
-            </option>
-            <option value="eu-west-1">
-              🇮🇪 Dublin
-            </option>
-          </select>
-
-
-        <label for="dataSize">Veri boyutu (GB)</label>
-        <input
-        id="dataSize"
-        type="number"
-        placeholder="Örn: 0,02"
-        min="0"
-        step="0.01"
-        required
-        >
-
-        <label for="deadline">Deadline (dakika)</label>
-        <input
-        id="deadline"
-        type="number"
-        placeholder="Örn: 120"
-        min="1"
-        required
-        >
-          <button type="submit" id="submitBtn">
-            ⚡ Plan Oluştur
-          </button>
-
-        </form>
-
-        <p class="info">
-          Bu ekran yalnızca planlama yapar.
-          AWS üzerinde henüz gerçek görev başlatmaz.
-        </p>
-      </section>
-
-      <!-- SAG PANEL -->
-
-      <div>
-
-        <!-- KURESEL GORUNUM -->
-
-        <section class="card" id="global">
-
-          <div class="heading">
-            <div class="symbol">🌍</div>
-            <div>
-              <h2>Planlama Bölgeleri</h2>
-              <p class="sub" style="margin-bottom:0">
-                Çok bölgeli bulut planlama sistemi
-              </p>
+        <div class="card region-card">
+            <h2>🇸🇪 Stockholm</h2>
+            <div class="region-code">eu-north-1</div>
+            <div class="region-status" id="health-north">
+                Durum kontrol ediliyor...
             </div>
-          </div>
-
-          <p class="sub" style="margin-top:15px">
-            GreenPipeline, farklı bulut bölgelerini
-            karbon, maliyet ve deadline açısından değerlendirir.
-          </p>
-
-          <div class="region-grid">
-
-            <div class="region">
-              <span class="flag">🇩🇪</span>
-              <strong>Frankfurt</strong>
-              <small>eu-central-1</small>
-            </div>
-
-            <div class="region">
-              <span class="flag">🇸🇪</span>
-              <strong>Stockholm</strong>
-              <small>eu-north-1</small>
-            </div>
-
-            <div class="region">
-              <span class="flag">🇮🇪</span>
-              <strong>Dublin</strong>
-              <small>eu-west-1</small>
-            </div>
-
-          </div>
-
-          <div class="note">
-            🌱 GreenPipeline küresel ölçekte genişletilebilir
-            bir mimariye sahiptir. Mevcut pilot çalışma
-            üç Avrupa AWS bölgesiyle sınırlıdır.
-          </div>
-
-        </section>
-
-        <!-- SONUC METRIKLERI -->
-
-        <div class="kpis" aria-live="polite">
-
-          <div class="kpi">
-            <span>📍 Seçilen Bölge</span>
-            <strong id="kpiRegion">—</strong>
-          </div>
-
-          <div class="kpi">
-            <span>💵 Tahmini AWS Maliyeti (USD)</span>
-            <strong id="kpiCost">—</strong>
-          </div>
-
-          <div class="kpi">
-            <span>🔁 Transfer Süresi</span>
-            <strong id="kpiTransfer">—</strong>
-          </div>
-
-          <div class="kpi">
-            <span>🌱 Karbon Değeri / Karar Puanı</span>
-            <strong id="kpiCarbon">—</strong>
-          </div>
-
         </div>
 
-        <!-- PLANLAMA SONUCU -->
+        <div class="card region-card">
+            <h2>🇮🇪 İrlanda</h2>
+            <div class="region-code">eu-west-1</div>
+            <div class="region-status" id="health-west">
+                Durum kontrol ediliyor...
+            </div>
+        </div>
+
+    </section>
+
+    <div class="layout" id="planner">
 
         <section class="card">
 
-          <div class="heading">
-            <div class="symbol">✅</div>
-            <div>
-              <h2>Planlama Sonucu</h2>
-              <p class="sub" id="resultSubtitle"
-                 style="margin-bottom:0">
-                Henüz plan oluşturulmadı.
-              </p>
+            <h2>⚙️ Görev Planlama</h2>
+            <p class="muted">
+                Gerçek AWS iş yükünü optimize edin.
+            </p>
+
+            <form id="planningForm">
+
+                <label for="jobId">İş yükü</label>
+                <select id="jobId">
+                    <option value="1001">
+                        OWID Energy Data Processing
+                    </option>
+                </select>
+
+                <div class="note">
+                    Veri kaynağı: Frankfurt S3<br>
+                    Veri boyutu: 9,08 MB<br>
+                    İşlemci: 0,25 vCPU · ARM64<br>
+                    Bellek: 512 MiB
+                </div>
+
+                <label for="strategy">Planlama algoritması</label>
+                <select id="strategy">
+                    <option value="balanced">Balanced</option>
+                    <option value="uncertainty" selected>
+                        Uncertainty-Aware
+                    </option>
+                </select>
+
+                <label for="deadline">Teslim süresi (dakika)</label>
+                <input type="number" id="deadline"
+                       value="180" min="3" required>
+
+                <label for="budget">Tahmini maliyet sınırı (USD)</label>
+                <input type="number" id="budget"
+                       value="0.01" min="0.0001"
+                       step="0.0001" required>
+
+                <button class="full" id="planButton" type="submit">
+                    Plan Oluştur
+                </button>
+
+            </form>
+
+            <p class="message" id="message" role="status"></p>
+
+            <button class="full" id="executeButton"
+                    hidden disabled>
+                Onayla ve Kuyruğa Al
+            </button>
+
+            <div class="note">
+                Plan oluşturmak AWS görevi başlatmaz.
+                Gerçek yürütme için kullanıcı onayı ve
+                aktif zamanlayıcı gereklidir.
             </div>
-          </div>
-
-          <div class="result-empty" id="emptyState">
-            Soldaki formdan bir görev seçerek
-            <strong>Plan Oluştur</strong> butonuna basın.
-          </div>
-
-          <div class="error" id="errorBox" role="alert"></div>
-
-          <div class="result-details" id="details">
-
-            <div class="selected">
-              <small>Seçilen AWS bölgesi</small>
-              <strong id="selectedRegion">—</strong>
-            </div>
-
-            <div class="details">
-
-              <div>
-                <span>Planlanan başlangıç</span>
-                <strong id="startTime">—</strong>
-              </div>
-
-              <div>
-                <span>Planlanan bitiş</span>
-                <strong id="finishTime">—</strong>
-              </div>
-
-              <div>
-                <span>Planlama modu</span>
-                <strong id="planMode">—</strong>
-              </div>
-
-              <div>
-                <span>Çalıştırma durumu</span>
-                <strong id="executionMode">—</strong>
-              </div>
-
-            </div>
-
-            <div class="note" id="decisionNote"></div>
-
-          </div>
 
         </section>
 
-      </div>
+        <div class="stack">
+
+            <section class="card">
+
+                <h2>Optimizasyon Sonucu</h2>
+                <p class="muted" id="resultSubtitle">
+                    Henüz plan oluşturulmadı.
+                </p>
+
+                <div class="metrics">
+
+                    <div class="metric">
+                        <span class="metric-label">Seçilen bölge</span>
+                        <strong class="metric-value" id="resultRegion">—</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span class="metric-label">Tahmini maliyet</span>
+                        <strong class="metric-value" id="resultCost">—</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span class="metric-label">Karbon yoğunluğu tahmini</span>
+                        <strong class="metric-value" id="resultCarbon">—</strong>
+                        <span class="muted">gCO₂eq/kWh</span>
+                    </div>
+
+                    <div class="metric">
+                        <span class="metric-label">Tahmini görev süresi</span>
+                        <strong class="metric-value" id="resultDuration">—</strong>
+                    </div>
+
+                </div>
+
+                <div class="details" id="planDetails"></div>
+
+            </section>
+
+            <section class="card">
+
+                <h2>Algoritmanın Karar Gerekçesi</h2>
+
+                <p class="muted" id="decisionSummary">
+                    Plan oluşturulduğunda aday bölgeler
+                    karşılaştırılacaktır.
+                </p>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Bölge</th>
+                                <th>Başlangıç</th>
+                                <th>Maliyet</th>
+                                <th>Karbon yoğunluğu</th>
+                                <th>Karar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="decisionTable"></tbody>
+                    </table>
+                </div>
+
+            </section>
+
+        </div>
     </div>
 
-    <p class="foot">
-      GreenPipeline · Karbon ve maliyet değerleri
-      model tahminleridir; gerçek AWS tüketimi veya faturası değildir.
-    </p>
+    <section class="card section" id="queue">
 
-  </main>
+        <div class="section-header">
+            <div>
+                <h2>AWS Görev Kuyruğu</h2>
+                <p class="muted">
+                    Kalıcı görev kayıtları ve yürütme durumları
+                </p>
+            </div>
+            <button class="secondary" id="refreshQueueButton">
+                Yenile
+            </button>
+        </div>
 
-  <script>
-    const $ = (id) => document.getElementById(id);
+        <p id="queueMessage" class="muted"></p>
 
-    const regions = {
-      "eu-central-1": "Frankfurt",
-      "eu-north-1": "Stockholm",
-      "eu-west-1": "Dublin"
-    };
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Plan ID</th>
+                        <th>Bölge</th>
+                        <th>Planlanan başlangıç</th>
+                        <th>Durum</th>
+                        <th>Deadline</th>
+                        <th>Deney</th>
+                    </tr>
+                </thead>
+                <tbody id="queueTable"></tbody>
+            </table>
+        </div>
 
+    </section>
 
-const jobSelect = document.getElementById("jobId");
-const jobDetails = document.getElementById("jobDetails");
+    <section class="card section" id="experiments">
 
-let jobCatalog = [];
+        <div class="section-header">
+            <div>
+                <h2>Gerçek AWS Deneyleri</h2>
+                <p class="muted">
+                    CloudWatch ve SQLite üzerinden alınan ölçümler
+                </p>
+            </div>
+            <button class="secondary" id="refreshRunsButton">
+                Yenile
+            </button>
+        </div>
 
-async function loadJobs() {
-  try {
-    const response = await fetch("/jobs/catalog");
+        <div class="metrics" id="experimentStats"></div>
 
-    if (!response.ok) {
-      throw new Error("Gorevler yuklenemedi");
-    }
+        <h3 style="margin-top:24px">
+            Bölgesel Performans Karşılaştırması
+        </h3>
 
-    jobCatalog = await response.json();
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Bölge</th>
+                        <th>Geçerli deney</th>
+                        <th>Ort. transfer</th>
+                        <th>Ort. transfer hızı</th>
+                        <th>Ort. yaşam döngüsü</th>
+                    </tr>
+                </thead>
+                <tbody id="performanceTable"></tbody>
+            </table>
+        </div>
 
-    for (const job of jobCatalog) {
-      const option = document.createElement("option");
+        <h3 style="margin-top:24px">Deney Geçmişi</h3>
 
-      option.value = String(job.job_id);
-      option.textContent = `Görev ${job.job_id}`;
+        <p id="runsMessage" class="muted"></p>
 
-      jobSelect.appendChild(option);
-    }
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Deney</th>
+                        <th>Bölge</th>
+                        <th>Transfer (sn)</th>
+                        <th>Hız (Mbps)</th>
+                        <th>İşleme (sn)</th>
+                        <th>Yaşam döngüsü (sn)</th>
+                        <th>Veri bütünlüğü</th>
+                        <th>Durum</th>
+                    </tr>
+                </thead>
+                <tbody id="runsTable"></tbody>
+            </table>
+        </div>
 
-  } catch (error) {
-    console.error(error);
-    alert("Görev kataloğuna ulaşılamadı.");
-  }
+        <div class="note">
+            Performans verileri gerçek Fargate deneylerinden
+            elde edilmektedir. Maliyetler tahmin niteliğindedir.
+            Karbon yoğunluğu, doğrudan ölçülmüş görev emisyonu değildir.
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    GreenPipeline · Multi-Region Carbon-Aware Cloud Scheduling
+</footer>
+
+<script>
+const el = id => document.getElementById(id);
+
+const regionNames = {
+    "eu-central-1": "Frankfurt",
+    "eu-north-1": "Stockholm",
+    "eu-west-1": "İrlanda"
+};
+
+let currentPlanId = null;
+let currentPlan = null;
+
+function regionName(region) {
+    return regionNames[region] || region || "—";
 }
 
-jobSelect.addEventListener("change", function () {
-  const job = jobCatalog.find(
-    item => String(item.job_id) === jobSelect.value
-  );
+function number(value, digits = 3) {
+    if (value === null || value === undefined) return "—";
 
-  if (!job) {
-    jobDetails.hidden = true;
-    return;
-  }
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(digits) : "—";
+}
 
-  jobDetails.textContent =
-    `CPU: ${job.cpu} vCPU  |  ` +
-    `RAM: ${job.memory_gb} GB  |  ` +
-    `Tahmini Süre: ${job.duration_min} dakika`;
+function money(value) {
+    return value == null ? "—" : "$" + number(value, 6);
+}
 
-  jobDetails.removeAttribute("hidden");
-});
+function localTime(value) {
+    if (!value) return "—";
 
-loadJobs();
+    const date = new Date(value);
 
-    function money(value) {
-      const n = Number(value);
+    return Number.isNaN(date.getTime())
+        ? "—"
+        : date.toLocaleString("tr-TR");
+}
 
-      if (value == null || !Number.isFinite(n)) {
-        return "—";
-      }
+function isTrue(value) {
+    return value === true || value === 1 || value === "1";
+}
 
-      return "$" + n.toFixed(5);
+async function request(path, payload) {
+    const response = await fetch(path, payload ? {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload)
+    } : {});
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            typeof data.detail === "string"
+                ? data.detail
+                : "API hatası: " + response.status
+        );
     }
 
-    function formatNumber(value, digits = 4) {
-      const n = Number(value);
+    return data;
+}
 
-      if (value == null || !Number.isFinite(n)) {
-        return "—";
-      }
+function addRow(table, values) {
+    const row = document.createElement("tr");
 
-      return n.toLocaleString("tr-TR", {
-        maximumFractionDigits: digits
-      });
-    }
+    for (const value of values) {
+        const cell = document.createElement("td");
 
-    function localTime(iso) {
-      if (!iso) return "—";
-
-      const date = new Date(iso);
-
-      if (Number.isNaN(date.getTime())) {
-        return "—";
-      }
-
-      return new Intl.DateTimeFormat("tr-TR", {
-        timeZone: "Europe/Istanbul",
-        dateStyle: "medium",
-        timeStyle: "short"
-      }).format(date);
-    }
-
-    document.getElementById("planningForm")
-      .addEventListener("submit", async function(event) {
-
-        event.preventDefault();
-
-        const mode = $("mode").value;
-        const jobId = Number($("jobId").value);
-        const dataSize = Number($("dataSize").value);
-        const deadline = Number($("deadline").value);
-
-        const endpoint = mode === "live"
-          ? "plan-live"
-          : "plan-uncertainty";
-
-        const errorBox = $("errorBox");
-
-        errorBox.style.display = "none";
-        $("details").classList.remove("visible");
-        $("emptyState").style.display = "none";
-
-        if (
-          !Number.isInteger(jobId) ||
-          jobId < 1 ||
-          !Number.isFinite(dataSize) ||
-          dataSize < 0 ||
-          !Number.isFinite(deadline) ||
-          deadline <= 0
-        ) {
-          errorBox.textContent =
-            "Lütfen görev numarası, veri boyutu ve deadline değerlerini kontrol edin.";
-
-          errorBox.style.display = "block";
-          $("resultSubtitle").textContent = "Giriş hatası";
-          return;
+        if (value instanceof Node) {
+            cell.appendChild(value);
+        } else {
+            cell.textContent = value ?? "—";
         }
 
-        $("submitBtn").disabled = true;
-        $("submitBtn").textContent = "Plan hesaplanıyor...";
-        $("resultSubtitle").textContent = "Plan hesaplanıyor...";
+        row.appendChild(cell);
+    }
 
-        // Önceki sonucun yeni planla karışmasını önle.
-        $("kpiRegion").textContent = "—";
-        $("kpiCost").textContent = "—";
-        $("kpiTransfer").textContent = "—";
-        $("kpiCarbon").textContent = "—";
+    table.appendChild(row);
+}
 
-        const params = new URLSearchParams({
-          data_region: $("region").value,
-          data_size_gb: String(dataSize),
-          deadline_minutes: String(deadline),
-          transfer_speed_mbps: "100"
-        });
+function statusTag(text, type) {
+    const span = document.createElement("span");
+    span.className = "status " + (type || "");
+    span.textContent = text;
+    return span;
+}
 
+function detail(label, value) {
+    const div = document.createElement("div");
+    div.className = "detail";
+    div.textContent = label + ": " + value;
+    el("planDetails").appendChild(div);
+}
+
+function metric(parent, label, value) {
+    const div = document.createElement("div");
+    div.className = "metric";
+
+    const title = document.createElement("span");
+    title.className = "metric-label";
+    title.textContent = label;
+
+    const content = document.createElement("strong");
+    content.className = "metric-value";
+    content.textContent = value;
+
+    div.append(title, content);
+    parent.appendChild(div);
+}
+
+async function loadHealth() {
+    const targets = {
+        "eu-central-1": "health-central",
+        "eu-north-1": "health-north",
+        "eu-west-1": "health-west"
+    };
+
+    for (const [region, id] of Object.entries(targets)) {
         try {
+            const result = await request("/aws/health/" + region);
 
-          const response = await fetch(
-            `/jobs/${endpoint}/${jobId}?${params}`
-          );
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            const detail = typeof data.detail === "string"
-              ? data.detail
-              : JSON.stringify(data.detail ?? data);
-
-            throw new Error(
-              `HTTP ${response.status}: ${detail}`
-            );
-          }
-
-          const region =
-            regions[data.selected_region] ||
-            data.selected_region ||
-            "Bilinmiyor";
-
-          const carbon = mode === "live"
-            ? data.estimated_carbon_g
-            : data.carbon_selection_score_g;
-
-          // Ozet kartlari
-
-          $("kpiRegion").textContent = region;
-
-          $("kpiCost").textContent =
-            money(data.estimated_cost_usd);
-
-          $("kpiTransfer").textContent =
-            formatNumber(data.transfer_minutes, 3) + " dk";
-
-          $("kpiCarbon").textContent =
-            formatNumber(carbon, 4) + " g";
-
-          // Plan detaylari
-
-          $("selectedRegion").textContent =
-            `${data.selected_region} (${region})`;
-
-          $("startTime").textContent =
-            localTime(data.planned_start);
-
-          $("finishTime").textContent =
-            localTime(data.planned_finish);
-
-          $("planMode").textContent =
-            data.scheduling_mode ||
-            data.planning_mode ||
-            "—";
-
-          $("executionMode").textContent =
-            data.execution_mode === "planning_only"
-              ? "Yalnızca planlama"
-              : (data.execution_mode || "—");
-
-          // Karar aciklamasi
-
-          if (mode === "live") {
-            $("decisionNote").textContent =
-              "Balanced algoritması, karbon tahminleri, maliyet ve deadline kısıtlarını dikkate alarak bu planı oluşturdu.";
-          } else {
-            $("decisionNote").textContent =
-              "Uncertainty-Aware algoritması kullanıldı. Karbon karar puanı belirsizlik cezası içerebilir ve doğrudan ölçülmüş emisyon değildir.";
-          }
-
-          $("resultSubtitle").textContent =
-            "Plan başarıyla oluşturuldu";
-
-          $("details").classList.add("visible");
+            el(id).textContent = result.ready
+                ? "● ECS ve Task Definition hazır"
+                : "● Altyapı hazır değil";
 
         } catch (error) {
+            el(id).textContent = "Durum doğrulanamadı";
+        }
+    }
+}
 
-          $("resultSubtitle").textContent =
-            "Plan oluşturulamadı";
+el("planningForm").addEventListener("submit", async event => {
 
-          errorBox.textContent = error.message;
-          errorBox.style.display = "block";
+    event.preventDefault();
 
-        } finally {
+    currentPlanId = null;
+    currentPlan = null;
 
-          $("submitBtn").disabled = false;
-          $("submitBtn").textContent = "⚡ Plan Oluştur";
+    el("planButton").disabled = true;
+    el("executeButton").disabled = true;
+    el("executeButton").hidden = true;
 
+    el("message").textContent = "Plan hesaplanıyor...";
+    el("planDetails").replaceChildren();
+    el("decisionTable").replaceChildren();
+
+    for (const id of [
+        "resultRegion",
+        "resultCost",
+        "resultCarbon",
+        "resultDuration"
+    ]) {
+        el(id).textContent = "—";
+    }
+
+    el("resultSubtitle").textContent = "Hesaplanıyor...";
+    el("decisionSummary").textContent = "";
+
+    try {
+
+        const result = await request("/aws/plan", {
+            job_id: Number(el("jobId").value),
+            strategy: el("strategy").value,
+            deadline: new Date(
+                Date.now() +
+                Number(el("deadline").value) * 60000
+            ).toISOString(),
+            max_cost_usd: Number(el("budget").value)
+        });
+
+        const plan = result.plan;
+
+        currentPlanId = result.plan_id;
+        currentPlan = plan;
+
+        el("resultRegion").textContent = regionName(plan.region);
+        el("resultCost").textContent = money(plan.estimated_cost_usd);
+        el("resultCarbon").textContent =
+            number(plan.predicted_carbon_intensity, 2);
+
+        el("resultDuration").textContent =
+            number(plan.estimated_duration_seconds) + " sn";
+
+        el("resultSubtitle").textContent =
+            result.mode === "fallback_balanced"
+            ? "Yetersiz tahmin hatası verisi: Balanced kullanıldı."
+            : "Plan başarıyla oluşturuldu. Mod: " + result.mode;
+
+        detail("Başlangıç", localTime(plan.scheduled_start));
+        detail("Tahmini bitiş", localTime(plan.estimated_finish));
+        detail("Deadline", localTime(plan.deadline));
+        detail("Ölçüm sayısı", plan.sample_count);
+        detail("Transfer süresi", number(plan.transfer_seconds) + " sn");
+        detail("Risk skoru", number(plan.risk_adjusted_intensity, 2));
+        detail("Değerlendirilen bölge", result.eligible_region_count);
+        detail("Deadline garantisi", "Yok — tahmini plan");
+
+        const d = result.decision_details;
+
+        if (d) {
+            el("decisionSummary").textContent =
+                result.candidate_count + " aday plan | " +
+                d.cost_filtered_count + " maliyet nedeniyle elendi | " +
+                d.time_filtered_count + " süre nedeniyle elendi.";
+
+            for (const candidate of d.evaluated_plans) {
+
+                const reason = candidate.selected
+                    ? "Seçildi"
+                    : !candidate.cost_eligible
+                        ? "Maliyet sınırı"
+                        : !candidate.final_eligible
+                            ? "Süre sınırı"
+                            : "Karbon sıralaması / eşitlik";
+
+                addRow(el("decisionTable"), [
+                    regionName(candidate.region),
+                    localTime(candidate.scheduled_start),
+                    money(candidate.estimated_cost_usd),
+                    number(candidate.predicted_carbon_intensity, 2),
+                    statusTag(
+                        reason,
+                        candidate.selected ? "good" : ""
+                    )
+                ]);
+            }
+        } else {
+            el("decisionSummary").textContent =
+                "Ayrıntılı karar verisi bulunamadı.";
         }
 
-      });
-  </script>
+        el("message").textContent = "Plan hazır.";
+        el("executeButton").hidden = false;
+        el("executeButton").disabled = false;
+
+        await loadQueue();
+
+    } catch (error) {
+
+        el("message").textContent = error.message;
+        el("resultSubtitle").textContent = "Plan oluşturulamadı.";
+
+    } finally {
+        el("planButton").disabled = false;
+    }
+});
+
+el("executeButton").addEventListener("click", async () => {
+
+    if (!currentPlanId || !currentPlan) return;
+
+    if (!confirm(
+        regionName(currentPlan.region) +
+        " bölgesinde gerçek AWS görevi onaylanacak.\n" +
+        "Tahmini maliyet: " +
+        money(currentPlan.estimated_cost_usd) +
+        "\nGerçek ücret farklı olabilir. Devam edilsin mi?"
+    )) return;
+
+    el("executeButton").disabled = true;
+    el("planButton").disabled = true;
+
+    try {
+
+        await request("/aws/execute", {
+            plan_id: currentPlanId,
+            confirmed: true
+        });
+
+        currentPlanId = null;
+        currentPlan = null;
+
+        el("executeButton").hidden = true;
+        el("message").textContent =
+            "Görev otomatik yürütme kuyruğuna alındı.";
+
+        await loadQueue();
+
+    } catch (error) {
+
+        el("message").textContent = error.message;
+        el("executeButton").disabled = false;
+
+    } finally {
+        el("planButton").disabled = false;
+    }
+});
+
+let queueLoading = false;
+
+async function loadQueue() {
+
+    if (queueLoading) return;
+    queueLoading = true;
+
+    try {
+
+        const jobs = await request("/aws/scheduled");
+
+        el("queueTable").replaceChildren();
+
+        el("queueMessage").textContent =
+            jobs.length + " kayıtlı görev";
+
+        for (const job of jobs) {
+
+            const type = job.status === "Completed"
+                ? "good"
+                : ["Scheduled", "Running"].includes(job.status)
+                    ? "pending"
+                    : ["Failed", "ExecutionError"].includes(job.status)
+                        ? "bad" : "";
+
+            addRow(el("queueTable"), [
+                job.plan_id.slice(0, 8),
+                regionName(job.region),
+                localTime(job.scheduled_start),
+                statusTag(job.status, type),
+                job.deadline_met == null
+                    ? "—"
+                    : isTrue(job.deadline_met)
+                        ? "Başarılı" : "Başarısız",
+                job.run_id ?? "—"
+            ]);
+        }
+
+    } catch (error) {
+        el("queueMessage").textContent = error.message;
+    } finally {
+        queueLoading = false;
+    }
+}
+
+let runsLoading = false;
+
+async function loadRuns() {
+
+    if (runsLoading) return;
+    runsLoading = true;
+
+    try {
+
+        const data = await request("/aws/runs");
+
+        const runs = Array.isArray(data)
+            ? data
+            : data.runs;
+
+        if (!Array.isArray(runs)) {
+            throw new Error("Deney kayıt biçimi desteklenmiyor.");
+        }
+
+        el("runsTable").replaceChildren();
+        el("experimentStats").replaceChildren();
+        el("performanceTable").replaceChildren();
+
+        const valid = runs.filter(run =>
+            isTrue(run.successful) &&
+            isTrue(run.integrity_verified) &&
+            isTrue(run.metrics_valid)
+        );
+
+        metric(el("experimentStats"), "Toplam deney", runs.length);
+        metric(el("experimentStats"), "Geçerli ölçüm", valid.length);
+
+        metric(
+            el("experimentStats"),
+            "Ölçüm yapılan bölge",
+            new Set(valid.map(
+                run => run.execution_region || run.region
+            )).size
+        );
+
+        metric(
+            el("experimentStats"),
+            "Veri kaynağı",
+            "Frankfurt S3"
+        );
+
+        function average(items, key) {
+            const values = items
+                .map(item => item[key])
+                .filter(value =>
+                    value != null &&
+                    Number.isFinite(Number(value))
+                )
+                .map(Number);
+
+            return values.length
+                ? values.reduce((a, b) => a + b, 0) / values.length
+                : null;
+        }
+
+        for (const region of Object.keys(regionNames)) {
+
+            const items = valid.filter(run =>
+                (run.execution_region || run.region) === region
+            );
+
+            addRow(el("performanceTable"), [
+                regionName(region),
+                items.length,
+                number(average(items, "transfer_seconds")) + " sn",
+                number(average(items, "transfer_speed_mbps"), 2) + " Mbps",
+                number(average(items, "lifecycle_seconds")) + " sn"
+            ]);
+        }
+
+        for (const run of [...runs].reverse()) {
+
+            const success =
+                isTrue(run.successful) &&
+                isTrue(run.metrics_valid);
+
+            addRow(el("runsTable"), [
+                run.run_id ?? "—",
+                regionName(run.execution_region || run.region),
+                number(run.transfer_seconds),
+                number(run.transfer_speed_mbps, 2),
+                number(run.processing_seconds),
+                number(run.lifecycle_seconds),
+                isTrue(run.integrity_verified)
+                    ? "Doğrulandı" : "Doğrulanmadı",
+                statusTag(
+                    success ? "Başarılı" : "Geçersiz / başarısız",
+                    success ? "good" : "bad"
+                )
+            ]);
+        }
+
+        el("runsMessage").textContent =
+            runs.length + " deney kaydı bulundu.";
+
+    } catch (error) {
+        el("runsMessage").textContent = error.message;
+    } finally {
+        runsLoading = false;
+    }
+}
+
+el("refreshQueueButton").addEventListener("click", loadQueue);
+el("refreshRunsButton").addEventListener("click", loadRuns);
+
+loadHealth();
+loadQueue();
+loadRuns();
+
+setInterval(loadQueue, 5000);
+setInterval(loadRuns, 15000);
+</script>
 
 </body>
 </html>
