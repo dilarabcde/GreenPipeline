@@ -420,7 +420,14 @@ def execution_guard():
     finally:
         AWS_EXECUTION_LOCK.release()
 
-def execute_aws_job(region, confirmed=False, client_token=None):
+def execute_aws_job(
+    region,
+    confirmed=False,
+    client_token=None,
+    scheduled_start=None,
+    deadline=None,
+    required_seconds=120
+):
 
     if confirmed is not True:
         raise ValueError("Gerçek çalıştırma onayı gerekli.")
@@ -431,7 +438,16 @@ def execute_aws_job(region, confirmed=False, client_token=None):
     from database import save_aws_run
 
     with execution_guard():
+        if scheduled_start is None or deadline is None:
+            raise ValueError(
+                "Planlanan başlangıç ve deadline gerekli."
+            )
 
+        validate_execution_window(
+            scheduled_start=scheduled_start,
+            deadline=deadline,
+            required_seconds=max(120, required_seconds)
+        )
         execution = start_task(
             region=region,
             dry_run=False,

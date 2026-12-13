@@ -839,7 +839,10 @@ def execute_aws_task(request: AWSExecuteRequest):
         result = execute_aws_job(
             region=plan["region"],
             confirmed=True,
-            client_token=request.plan_id
+            client_token=request.plan_id,
+            scheduled_start=plan["scheduled_start"],
+            deadline=plan["deadline"],
+            required_seconds=plan["reserved_seconds"]
         )
 
         with AWS_PLAN_LOCK:
