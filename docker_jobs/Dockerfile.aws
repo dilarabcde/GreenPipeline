@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements-aws.txt .
+
+RUN pip install --no-cache-dir -r requirements-aws.txt
+
+COPY fetch_s3_data.py .
+COPY process_external_data.py .
+
+RUN mkdir -p /input
+
+ENV PYTHONUNBUFFERED=1
+
+CMD ["sh", "-c", "python fetch_s3_data.py && python process_external_data.py"]
