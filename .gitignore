@@ -14,3 +14,8 @@ data/greenpipeline.db-wal
 /data/forecast_evaluation.csv.bak
 /data/forecast_history.csv
 /data/forecast_history.csv.bak
+# Local AWS experiment results
+data/aws_experiments/
+
+# Account-specific AWS configuration
+docker_jobs/task-definition.json
