@@ -296,7 +296,6 @@ def plan_aws_job(
             plan["estimated_finish"]
         )
     )
-
     return {
         "plan": selected,
         "mode": mode,
@@ -304,5 +303,23 @@ def plan_aws_job(
         "feasible_count": len(feasible),
         "eligible_region_count": len({
             plan["region"] for plan in plans
-        })
+        }),
+        "decision_details": {
+            "minimum_cost_usd": cheapest,
+            "cost_limit_usd": cheapest * 1.10,
+            "cost_tolerance_percent": 10,
+            "delay_tolerance_minutes": 5,
+            "cost_filtered_count": len(plans) - len(affordable),
+            "time_filtered_count": len(affordable) - len(feasible),
+            "evaluated_plans": [
+                {
+                    **plan,
+                    "cost_eligible": plan in affordable,
+                    "final_eligible": plan in feasible,
+                    "selected": plan is selected
+                }
+                for plan in plans
+            ]
+        }
+    
     }

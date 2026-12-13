@@ -16,10 +16,34 @@ REGION_CONFIGS = {
         ],
         "log_group": "/ecs/greenpipeline",
         "enabled": True
+    },
+
+    "eu-north-1": {
+        "cluster": "greenpipeline-cluster",
+        "task_definition": "greenpipeline-external:1",
+        "subnets": [
+            "subnet-02cac70c5d8bdfc50"
+        ],
+        "security_groups": [
+            "sg-0e8ef09c5e3e29c78"
+        ],
+        "log_group": "/ecs/greenpipeline",
+        "enabled": True
+    },
+
+    "eu-west-1": {
+        "cluster": "greenpipeline-cluster",
+        "task_definition": "greenpipeline-external:1",
+        "subnets": [
+            "subnet-0d900c4b248275648"
+        ],
+        "security_groups": [
+            "sg-043d94b02842dd581"
+        ],
+        "log_group": "/ecs/greenpipeline",
+        "enabled": True
     }
 }
-
-
 def get_ecs_client(region):
     if region not in REGION_CONFIGS:
         raise ValueError(
