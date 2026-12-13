@@ -172,7 +172,21 @@ def save_aws_run(task, metrics):
         "compression_verified": metrics.get(
             "compression_verified"
         ),
-
+        "processed_image_count": metrics.get(
+            "processed_image_count"
+        ),
+        "image_input_bytes": metrics.get(
+            "image_input_bytes"
+        ),
+        "image_output_bytes": metrics.get(
+            "image_output_bytes"
+        ),
+        "image_processing_seconds": metrics.get(
+            "image_processing_seconds"
+        ),
+        "image_verified": metrics.get(
+            "image_verified"
+        ),
         "task_arn": task["task_arn"],
         "source_region": metrics.get("source_region"),
         "execution_region": task["region"],
@@ -374,10 +388,17 @@ def migrate_aws_workloads():
                 "job_id": "INTEGER",
                 "workload": "TEXT",
                 "image_version": "TEXT",
+
                 "compressed_size_bytes": "INTEGER",
                 "compression_ratio": "REAL",
                 "compression_seconds": "REAL",
-                "compression_verified": "INTEGER"
+                "compression_verified": "INTEGER",
+
+                "processed_image_count": "INTEGER",
+                "image_input_bytes": "INTEGER",
+                "image_output_bytes": "INTEGER",
+                "image_processing_seconds": "REAL",
+                "image_verified": "INTEGER"
             }
 
             for name, data_type in new_columns.items():

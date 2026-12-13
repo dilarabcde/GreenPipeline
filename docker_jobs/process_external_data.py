@@ -5,13 +5,18 @@ import time
 import shutil
 import hashlib
 from pathlib import Path
+import zipfile
+from PIL import Image
 
-INPUT_FILE = Path("/input/owid_energy.csv")
+KEY = os.environ.get(
+    "S3_KEY", "datasets/owid_energy.csv"
+)
+
+INPUT_FILE = Path("/input") / Path(KEY).name
 
 WORKLOAD = os.environ.get(
     "WORKLOAD", "external_data_processing"
 )
-
 
 def analyze_csv():
 
@@ -88,7 +93,76 @@ def compress_file():
     print("Sıkıştırma süresi (sn):",
           round(compression_seconds, 6))
     print("Sıkıştırma bütünlüğü: DOĞRULANDI")
+def process_images():
 
+    output_dir = Path("/input/processed_images")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    total_images = 0
+    total_input_bytes = 0
+    total_output_bytes = 0
+
+    start = time.perf_counter()
+
+    with zipfile.ZipFile(INPUT_FILE, "r") as archive:
+
+        images = sorted(
+            name for name in archive.namelist()
+            if name.lower().endswith(".png")
+        )
+
+        if len(images) != 24:
+            raise RuntimeError(
+                "Beklenen görüntü sayısı 24."
+            )
+
+        for name in images:
+
+            data = archive.read(name)
+            total_input_bytes += len(data)
+
+            with archive.open(name) as source:
+
+                with Image.open(source) as image:
+
+                    processed = image.convert("L")
+
+                    processed.thumbnail(
+                        (384, 384),
+                        Image.Resampling.LANCZOS
+                    )
+
+                    output = output_dir / Path(name).name
+
+                    processed.save(
+                        output,
+                        format="PNG",
+                        compress_level=6
+                    )
+
+            with Image.open(output) as check:
+
+                check.load()
+
+                if (
+                    check.mode != "L"
+                    or max(check.size) > 384
+                ):
+                    raise RuntimeError(
+                        "Görüntü doğrulaması başarısız."
+                    )
+
+            total_output_bytes += output.stat().st_size
+            total_images += 1
+
+    elapsed = time.perf_counter() - start
+
+    print("İşlenen görüntü sayısı:", total_images)
+    print("Girdi boyutu (byte):", total_input_bytes)
+    print("Çıktı boyutu (byte):", total_output_bytes)
+    print("Görüntü işleme süresi (sn):",
+          round(elapsed, 6))
+    print("Görüntü doğrulaması: DOĞRULANDI")
 
 def main():
 
@@ -102,7 +176,8 @@ def main():
 
     elif WORKLOAD == "file_compression":
         compress_file()
-
+    elif WORKLOAD == "image_processing":
+        process_images()
     else:
         raise ValueError(
             f"Desteklenmeyen iş yükü: {WORKLOAD}"

@@ -29,7 +29,22 @@ AWS_JOB_CATALOG[1002] = {
     "image_version": "aws-v2",
     "enabled": True
 }
-
+AWS_JOB_CATALOG[1003] = {
+    **AWS_JOB_CATALOG[1001],
+    "job_id": 1003,
+    "name": "Kodak Image Processing",
+    "workload": "image_processing",
+    "image": "greenpipeline-external:aws-v3",
+    "image_version": "aws-v3",
+    "data_size_bytes": 15396679,
+    "dataset_key": "datasets/kodak_images.zip",
+    "task_definition": "greenpipeline-external:3",
+    "dataset_sha256": (
+        "13ce017948ddbe1e134b45600864cec"
+        "5811edda833989c37f388479d3486fcc2"
+    ),
+    "enabled": True
+}
 def get_aws_job(job_id):
     job = AWS_JOB_CATALOG.get(job_id)
 

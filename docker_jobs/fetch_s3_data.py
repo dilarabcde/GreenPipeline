@@ -6,12 +6,11 @@ from pathlib import Path
 import boto3
 from botocore.config import Config
 
-INPUT_FILE = Path("/input/owid_energy.csv")
-
 BUCKET = os.environ["S3_BUCKET"]
 KEY = os.environ.get(
     "S3_KEY", "datasets/owid_energy.csv"
 )
+INPUT_FILE = Path("/input") / Path(KEY).name
 REGION = os.environ.get(
     "S3_REGION", "eu-central-1"
 )

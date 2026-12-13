@@ -456,6 +456,23 @@ def parse_task_metrics(
             "Sıkıştırma bütünlüğü": (
                 "compression_status", str
             )
+        },
+        "image_processing": {
+            "İşlenen görüntü sayısı": (
+                "processed_image_count", int
+            ),
+            "Girdi boyutu (byte)": (
+                "image_input_bytes", int
+            ),
+            "Çıktı boyutu (byte)": (
+                "image_output_bytes", int
+            ),
+            "Görüntü işleme süresi (sn)": (
+                "image_processing_seconds", float
+            ),
+            "Görüntü doğrulaması": (
+                "image_status", str
+            )
         }
     }
 
@@ -524,7 +541,22 @@ def parse_task_metrics(
             and metrics.get("compressed_size_bytes", 0) > 0
             and "İş yükü: file_compression" in messages
         )
+    if workload == "image_processing":
 
+        metrics["image_verified"] = (
+            metrics.get("image_status") == "DOĞRULANDI"
+        )
+
+        metrics["metrics_valid"] = (
+            metrics["metrics_valid"]
+            and metrics["image_verified"]
+            and metrics.get("processed_image_count") == 24
+            and 0 < metrics.get("image_input_bytes", 0)
+                <= metrics.get("data_size_bytes", 0)
+            and metrics.get("image_output_bytes", 0) > 0
+            and metrics.get("image_processing_seconds", 0) > 0
+            and "İş yükü: image_processing" in messages
+        )
     return metrics
 @contextmanager
 def execution_guard():
