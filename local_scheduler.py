@@ -291,13 +291,130 @@ def execute_job(job):
             flush=True
         )
 
+def claim_due_aws_job():
+    db = connect()
+
+    try:
+        db.execute("BEGIN IMMEDIATE")
+
+        # Başka bir AWS görevi işleniyorsa yeni görev alma
+        running = db.execute("""
+            SELECT COUNT(*) FROM aws_scheduled_jobs
+            WHERE status = 'Running'
+        """).fetchone()[0]
+
+        if running:
+            db.commit()
+            return None
+
+        row = db.execute("""
+            SELECT *
+            FROM aws_scheduled_jobs
+            WHERE status = 'Scheduled'
+              AND scheduled_start <= ?
+            ORDER BY scheduled_start
+            LIMIT 1
+        """, (now_utc(),)).fetchone()
+
+        if row is None:
+            db.commit()
+            return None
+
+        db.execute("""
+            UPDATE aws_scheduled_jobs
+            SET status = 'Running', started_at = ?
+            WHERE plan_id = ?
+        """, (now_utc(), row["plan_id"]))
+
+        db.commit()
+
+        return dict(row)
+
+    finally:
+        db.close()
+
+
+def execute_scheduled_aws_job(job):
+    from aws_executor import execute_aws_job
+
+    plan_id = job["plan_id"]
+    run_id = None
+    error_message = None
+    deadline_met = 0
+
+    print(f"AWS görevi başlıyor: {plan_id}", flush=True)
+
+    try:
+        result = execute_aws_job(
+            region=job["region"],
+            confirmed=True,
+            client_token=plan_id,
+            scheduled_start=job["scheduled_start"],
+            deadline=job["deadline"],
+            required_seconds=job["reserved_seconds"]
+        )
+
+        run_id = result["run_id"]
+
+        status = (
+            "Completed" if result["successful"]
+            else "Failed"
+        )
+
+        stopped_at = result["task"].get("stopped_at")
+
+        if stopped_at and result["successful"]:
+            deadline_met = int(
+                datetime.fromisoformat(stopped_at)
+                <= datetime.fromisoformat(job["deadline"])
+            )
+
+    except Exception as error:
+        status = "ExecutionError"
+        error_message = str(error)
+
+    db = connect()
+
+    try:
+        with db:
+            db.execute("""
+                UPDATE aws_scheduled_jobs
+                SET status = ?,
+                    finished_at = ?,
+                    run_id = ?,
+                    deadline_met = ?,
+                    error = ?
+                WHERE plan_id = ?
+            """, (
+                status,
+                now_utc(),
+                run_id,
+                deadline_met,
+                error_message,
+                plan_id
+            ))
+    finally:
+        db.close()
+
+    print(f"AWS görev durumu: {status}", flush=True)
 
 if __name__ == "__main__":
-    print("GreenPipeline Local Scheduler çalışıyor.")
+    import os
+
+    print("GreenPipeline Scheduler çalışıyor.")
     print("Planlanan görevler kontrol ediliyor...")
 
     try:
         while True:
+
+            if os.environ.get("AWS_EXECUTION_ENABLED") == "true":
+
+                aws_job = claim_due_aws_job()
+
+                if aws_job is not None:
+                    execute_scheduled_aws_job(aws_job)
+                    continue
+
             job = claim_due_job()
 
             if job is not None:

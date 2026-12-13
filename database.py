@@ -297,3 +297,36 @@ def get_aws_benchmark(dataset_sha256, region):
         db.close()
 init_db()
 init_aws_db()
+def init_aws_queue():
+    db = connect()
+
+    try:
+        with db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS aws_scheduled_jobs (
+                    plan_id TEXT PRIMARY KEY,
+                    job_id INTEGER NOT NULL,
+                    region TEXT NOT NULL,
+                    strategy TEXT NOT NULL,
+                    mode TEXT NOT NULL,
+                    scheduled_start TEXT NOT NULL,
+                    deadline TEXT NOT NULL,
+                    reserved_seconds REAL NOT NULL,
+                    estimated_cost_usd REAL NOT NULL,
+                    predicted_carbon_intensity REAL,
+                    plan_json TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'Planned',
+                    created_at TEXT NOT NULL,
+                    confirmed_at TEXT,
+                    started_at TEXT,
+                    finished_at TEXT,
+                    run_id INTEGER,
+                    deadline_met INTEGER,
+                    error TEXT
+                )
+            """)
+    finally:
+        db.close()
+
+
+init_aws_queue()

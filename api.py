@@ -717,10 +717,8 @@ from aws_executor import (
     execute_aws_job,
     validate_execution_window
 )
-
-
-AWS_PLANS = {}
-AWS_PLAN_LOCK = Lock()
+from database import connect
+import json
 
 
 class AWSOptimizationRequest(BaseModel):
@@ -747,29 +745,47 @@ def plan_aws_task(request: AWSOptimizationRequest):
         )
 
         plan = result["plan"]
-        health = check_region(plan["region"])
 
-        if not health["ready"]:
+        if not check_region(plan["region"])["ready"]:
             raise HTTPException(
                 status_code=503,
-                detail="Seçilen AWS bölgesi hazır değil."
+                detail="AWS bölgesi hazır değil."
             )
 
         plan_id = uuid4().hex
+        db = connect()
 
-        with AWS_PLAN_LOCK:
-            AWS_PLANS[plan_id] = {
-                "plan": plan,
-                "status": "planned",
-                "created_at": datetime.now(
-                    timezone.utc
-                ).isoformat()
-            }
+        try:
+            with db:
+                db.execute("""
+                    INSERT INTO aws_scheduled_jobs (
+                        plan_id, job_id, region,
+                        strategy, mode, scheduled_start,
+                        deadline, reserved_seconds,
+                        estimated_cost_usd,
+                        predicted_carbon_intensity,
+                        plan_json, status, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    plan_id,
+                    plan["job_id"],
+                    plan["region"],
+                    plan["strategy"],
+                    plan["mode"],
+                    plan["scheduled_start"],
+                    plan["deadline"],
+                    plan["reserved_seconds"],
+                    plan["estimated_cost_usd"],
+                    plan["predicted_carbon_intensity"],
+                    json.dumps(result),
+                    "Planned",
+                    datetime.now(timezone.utc).isoformat()
+                ))
+        finally:
+            db.close()
 
-        return {
-            "plan_id": plan_id,
-            **result
-        }
+        return {"plan_id": plan_id, **result}
 
     except HTTPException:
         raise
@@ -777,12 +793,6 @@ def plan_aws_task(request: AWSOptimizationRequest):
     except ValueError as error:
         raise HTTPException(
             status_code=422,
-            detail=str(error)
-        )
-
-    except Exception as error:
-        raise HTTPException(
-            status_code=503,
             detail=str(error)
         )
 
@@ -802,64 +812,90 @@ def execute_aws_task(request: AWSExecuteRequest):
             detail="Gerçek AWS çalıştırması kapalı."
         )
 
-    with AWS_PLAN_LOCK:
+    db = connect()
 
-        record = AWS_PLANS.get(request.plan_id)
+    try:
+        db.execute("BEGIN IMMEDIATE")
 
-        if record is None:
+        job = db.execute("""
+            SELECT *
+            FROM aws_scheduled_jobs
+            WHERE plan_id = ?
+        """, (request.plan_id,)).fetchone()
+
+        if job is None:
             raise HTTPException(
                 status_code=404,
                 detail="Plan bulunamadı."
             )
 
-        if record["status"] != "planned":
+        if job["status"] != "Planned":
             raise HTTPException(
                 status_code=409,
                 detail="Plan daha önce işleme alınmış."
             )
 
-        plan = record["plan"]
+        now = datetime.now(timezone.utc)
 
-        try:
-            validate_execution_window(
-                scheduled_start=plan["scheduled_start"],
-                deadline=plan["deadline"],
-                required_seconds=plan["reserved_seconds"]
-            )
-
-        except ValueError as error:
-            raise HTTPException(
-                status_code=422,
-                detail=str(error)
-            )
-
-        record["status"] = "executing"
-
-    try:
-        result = execute_aws_job(
-            region=plan["region"],
-            confirmed=True,
-            client_token=request.plan_id,
-            scheduled_start=plan["scheduled_start"],
-            deadline=plan["deadline"],
-            required_seconds=plan["reserved_seconds"]
+        start = datetime.fromisoformat(
+            job["scheduled_start"]
         )
 
-        with AWS_PLAN_LOCK:
-            record["status"] = "processed"
+        deadline = datetime.fromisoformat(
+            job["deadline"]
+        )
+
+        remaining = (
+            deadline - max(now, start)
+        ).total_seconds()
+
+        if remaining < job["reserved_seconds"]:
+            raise HTTPException(
+                status_code=422,
+                detail="Deadline için yeterli süre yok."
+            )
+
+        db.execute("""
+            UPDATE aws_scheduled_jobs
+            SET status = 'Scheduled',
+                confirmed_at = ?
+            WHERE plan_id = ?
+              AND status = 'Planned'
+        """, (
+            now.isoformat(),
+            request.plan_id
+        ))
+
+        db.commit()
 
         return {
             "plan_id": request.plan_id,
-            "plan": plan,
-            "execution": result
+            "region": job["region"],
+            "scheduled_start": job["scheduled_start"],
+            "status": "Scheduled"
         }
 
-    except Exception as error:
+    except Exception:
+        db.rollback()
+        raise
 
-        with AWS_PLAN_LOCK:
-            record["status"] = "execution_error"
+    finally:
+        db.close()
 
-        raise HTTPException(
-            status_code=409,
-            detail=str(error)
-        )
+
+@app.get("/aws/scheduled")
+def list_scheduled_aws_jobs():
+
+    db = connect()
+
+    try:
+        rows = db.execute("""
+            SELECT *
+            FROM aws_scheduled_jobs
+            ORDER BY created_at DESC
+        """).fetchall()
+
+        return [dict(row) for row in rows]
+
+    finally:
+        db.close()
