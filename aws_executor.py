@@ -63,7 +63,10 @@ def get_ecs_client(region):
     )
 
 
-def check_region(region):
+def check_region(region, job_id=1001):
+    from aws_job_catalog import get_aws_job
+
+    job = get_aws_job(job_id)
     config = REGION_CONFIGS.get(region)
 
     if not config or not config["enabled"]:
@@ -87,7 +90,7 @@ def check_region(region):
     )
 
     task_response = ecs.describe_task_definition(
-        taskDefinition=config["task_definition"]
+        taskDefinition=job["task_definition"]
     )
 
     task_active = (
@@ -102,7 +105,15 @@ def check_region(region):
         "ready": cluster_active and task_active
     }
 
-def start_task(region, dry_run=True, client_token=None):
+def start_task(
+    region,
+    dry_run=True,
+    client_token=None,
+    job_id=1001
+):
+    from aws_job_catalog import get_aws_job
+
+    job = get_aws_job(job_id)
 
     config = REGION_CONFIGS.get(region)
 
@@ -113,10 +124,35 @@ def start_task(region, dry_run=True, client_token=None):
 
     task_parameters = {
         "cluster": config["cluster"],
-        "taskDefinition": config["task_definition"],
+        "taskDefinition": job["task_definition"],
         "launchType": "FARGATE",
         "platformVersion": "1.4.0",
         "count": 1,
+                "overrides": {
+            "containerOverrides": [
+                {
+                    "name": "greenpipeline-worker",
+                    "environment": [
+                        {
+                            "name": "WORKLOAD",
+                            "value": job["workload"]
+                        },
+                        {
+                            "name": "S3_KEY",
+                            "value": job["dataset_key"]
+                        },
+                        {
+                            "name": "S3_REGION",
+                            "value": job["data_region"]
+                        },
+                        {
+                            "name": "DATASET_SHA256",
+                            "value": job["dataset_sha256"]
+                        }
+                    ]
+                }
+            ]
+        },
         "networkConfiguration": {
             "awsvpcConfiguration": {
                 "subnets": config["subnets"],
@@ -142,7 +178,7 @@ def start_task(region, dry_run=True, client_token=None):
     if not client_token:
         raise ValueError("Benzersiz görev tokeni gerekli.")
 
-    if not check_region(region)["ready"]:
+    if not check_region(region, job_id=job_id)["ready"]:
         raise RuntimeError("AWS altyapısı hazır değil.")
     if count_active_tasks(region) >= 1:
         raise RuntimeError(
@@ -374,35 +410,86 @@ def get_task_logs(region, task_arn):
         "log_stream": log_stream,
         "messages": messages
     }
-def parse_task_metrics(log_data):
+def parse_task_metrics(
+    log_data,
+    workload="external_data_processing"
+):
+    import math
 
     metrics = {}
 
-    field_map = {
+    common_fields = {
         "Kaynak bölge": ("source_region", str),
         "Dosya boyutu (byte)": ("data_size_bytes", int),
         "İndirme süresi (sn)": ("transfer_seconds", float),
         "SHA-256": ("dataset_sha256", str),
         "Veri bütünlüğü": ("integrity_status", str),
-        "Ortalama indirme hızı (Mbps)": ("transfer_speed_mbps", float),
-        "Toplam kayıt": ("total_rows", int),
-        "Ülke/bölge sayısı": ("country_count", int),
-        "Farklı yıl sayısı": ("year_count", int),
-        "Ülkesi eksik kayıt": ("missing_country_count", int),
+        "Ortalama indirme hızı (Mbps)": (
+            "transfer_speed_mbps", float
+        ),
         "İşlem süresi (sn)": ("processing_seconds", float)
     }
 
-    for message in log_data["messages"]:
+    workload_fields = {
+        "external_data_processing": {
+            "Toplam kayıt": ("total_rows", int),
+            "Ülke/bölge sayısı": ("country_count", int),
+            "Farklı yıl sayısı": ("year_count", int),
+            "Ülkesi eksik kayıt": (
+                "missing_country_count", int
+            )
+        },
 
+        "file_compression": {
+            "Orijinal boyut (byte)": (
+                "original_size_bytes", int
+            ),
+            "Sıkıştırılmış boyut (byte)": (
+                "compressed_size_bytes", int
+            ),
+            "Boyut azalması (%)": (
+                "compression_ratio", float
+            ),
+            "Sıkıştırma süresi (sn)": (
+                "compression_seconds", float
+            ),
+            "Sıkıştırma bütünlüğü": (
+                "compression_status", str
+            )
+        }
+    }
+
+    if workload not in workload_fields:
+        raise ValueError("Desteklenmeyen iş yükü.")
+
+    field_map = {
+        **common_fields,
+        **workload_fields[workload]
+    }
+
+    messages = log_data["messages"]
+
+    for message in messages:
         key, separator, value = message.partition(":")
 
         if separator and key.strip() in field_map:
-            field_name, converter = field_map[key.strip()]
-            metrics[field_name] = converter(value.strip())
+
+            name, converter = field_map[key.strip()]
+
+            try:
+                converted = converter(value.strip())
+
+                if converter is float:
+                    if not math.isfinite(converted):
+                        continue
+
+                metrics[name] = converted
+
+            except (ValueError, TypeError):
+                continue
 
     required_fields = {
-        field_name
-        for field_name, _ in field_map.values()
+        name for name, _ in field_map.values()
     }
 
     missing = required_fields - metrics.keys()
@@ -414,8 +501,7 @@ def parse_task_metrics(log_data):
     )
 
     metrics["completed"] = (
-        "Görev başarıyla tamamlandı."
-        in log_data["messages"]
+        "Görev başarıyla tamamlandı." in messages
     )
 
     metrics["metrics_valid"] = (
@@ -424,8 +510,22 @@ def parse_task_metrics(log_data):
         and metrics["completed"]
     )
 
-    return metrics
+    if workload == "file_compression":
 
+        metrics["compression_verified"] = (
+            metrics.get("compression_status") == "DOĞRULANDI"
+        )
+
+        metrics["metrics_valid"] = (
+            metrics["metrics_valid"]
+            and metrics["compression_verified"]
+            and metrics.get("original_size_bytes")
+                == metrics.get("data_size_bytes")
+            and metrics.get("compressed_size_bytes", 0) > 0
+            and "İş yükü: file_compression" in messages
+        )
+
+    return metrics
 @contextmanager
 def execution_guard():
 
@@ -450,8 +550,90 @@ def execute_aws_job(
     client_token=None,
     scheduled_start=None,
     deadline=None,
-    required_seconds=120
+    required_seconds=120,
+    job_id=1001
 ):
+    from database import save_aws_run
+    from aws_job_catalog import get_aws_job
+
+    if confirmed is not True:
+        raise ValueError("Gerçek çalıştırma onayı gerekli.")
+
+    if not client_token:
+        raise ValueError("Görev tokeni gerekli.")
+
+    job = get_aws_job(job_id)
+
+    with execution_guard():
+
+        if scheduled_start is None or deadline is None:
+            raise ValueError(
+                "Planlanan başlangıç ve deadline gerekli."
+            )
+
+        validate_execution_window(
+            scheduled_start=scheduled_start,
+            deadline=deadline,
+            required_seconds=max(120, required_seconds)
+        )
+
+        execution = start_task(
+            region=region,
+            dry_run=False,
+            client_token=client_token,
+            job_id=job_id
+        )
+
+        task_arn = execution["task_arn"]
+
+        task = wait_for_task(
+            region,
+            task_arn,
+            timeout_seconds=120
+        )
+
+        task.update({
+            "job_id": job_id,
+            "workload": job["workload"],
+            "image_version": job["image_version"]
+        })
+
+        metrics = {}
+
+        if task["successful"]:
+
+            logs = get_task_logs(region, task_arn)
+
+            metrics = parse_task_metrics(
+                logs,
+                workload=job["workload"]
+            )
+
+            if (
+                metrics.get("dataset_sha256")
+                != job["dataset_sha256"]
+                or metrics.get("data_size_bytes")
+                != job["data_size_bytes"]
+                or metrics.get("source_region")
+                != job["data_region"]
+            ):
+                metrics["metrics_valid"] = False
+
+        run_id = save_aws_run(task, metrics)
+
+        return {
+            "run_id": run_id,
+            "job_id": job_id,
+            "workload": job["workload"],
+            "region": region,
+            "task_arn": task_arn,
+            "successful": (
+                task["successful"]
+                and metrics.get("metrics_valid", False)
+            ),
+            "task": task,
+            "metrics": metrics
+        }
 
     if confirmed is not True:
         raise ValueError("Gerçek çalıştırma onayı gerekli.")

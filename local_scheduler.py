@@ -351,7 +351,8 @@ def execute_scheduled_aws_job(job):
             client_token=plan_id,
             scheduled_start=job["scheduled_start"],
             deadline=job["deadline"],
-            required_seconds=job["reserved_seconds"]
+            required_seconds=job["reserved_seconds"],
+            job_id=job["job_id"]
         )
 
         run_id = result["run_id"]

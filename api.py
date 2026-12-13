@@ -746,7 +746,10 @@ def plan_aws_task(request: AWSOptimizationRequest):
 
         plan = result["plan"]
 
-        if not check_region(plan["region"])["ready"]:
+        if not check_region(
+            plan["region"],
+            job_id=plan["job_id"]
+        )["ready"]:
             raise HTTPException(
                 status_code=503,
                 detail="AWS bölgesi hazır değil."
@@ -882,7 +885,6 @@ def execute_aws_task(request: AWSExecuteRequest):
     finally:
         db.close()
 
-
 @app.get("/aws/scheduled")
 def list_scheduled_aws_jobs():
 
@@ -899,3 +901,8 @@ def list_scheduled_aws_jobs():
 
     finally:
         db.close()
+@app.get("/aws/catalog")
+def aws_catalog():
+    from aws_job_catalog import list_aws_jobs
+
+    return list_aws_jobs()

@@ -18,7 +18,9 @@ def get_region_profiles(job_id):
 
         benchmark = get_aws_benchmark(
             job["dataset_sha256"],
-            region
+            region,
+            job_id=job["job_id"],
+            image_version=job["image_version"]
         )
 
         enabled = config.get("enabled", False)

@@ -156,6 +156,23 @@ def save_aws_run(task, metrics):
         ).total_seconds()
 
     record = {
+        "job_id": task.get("job_id"),
+        "workload": task.get("workload"),
+        "image_version": task.get("image_version"),
+
+        "compressed_size_bytes": metrics.get(
+            "compressed_size_bytes"
+        ),
+        "compression_ratio": metrics.get(
+            "compression_ratio"
+        ),
+        "compression_seconds": metrics.get(
+            "compression_seconds"
+        ),
+        "compression_verified": metrics.get(
+            "compression_verified"
+        ),
+
         "task_arn": task["task_arn"],
         "source_region": metrics.get("source_region"),
         "execution_region": task["region"],
@@ -244,7 +261,12 @@ def list_aws_runs():
 
     finally:
         db.close()
-def get_aws_benchmark(dataset_sha256, region):
+def get_aws_benchmark(
+    dataset_sha256,
+    region,
+    job_id=1001,
+    image_version="aws-v1"
+):
     db = connect()
 
     try:
@@ -281,15 +303,21 @@ def get_aws_benchmark(dataset_sha256, region):
 
             FROM aws_job_runs
 
-            WHERE dataset_sha256 = ?
+              WHERE dataset_sha256 = ?
               AND execution_region = ?
+              AND job_id = ?
+              AND image_version = ?
               AND successful = 1
               AND metrics_valid = 1
               AND integrity_verified = 1
               AND status = 'STOPPED'
               AND timed_out = 0
-
-        """, (dataset_sha256, region)).fetchone()
+            """, (
+                dataset_sha256,
+                region,
+                job_id,
+                image_version
+            )).fetchone()
 
         return dict(row)
 
@@ -330,3 +358,61 @@ def init_aws_queue():
 
 
 init_aws_queue()
+def migrate_aws_workloads():
+    db = connect()
+
+    try:
+        with db:
+            columns = {
+                row["name"]
+                for row in db.execute(
+                    "PRAGMA table_info(aws_job_runs)"
+                )
+            }
+
+            new_columns = {
+                "job_id": "INTEGER",
+                "workload": "TEXT",
+                "image_version": "TEXT",
+                "compressed_size_bytes": "INTEGER",
+                "compression_ratio": "REAL",
+                "compression_seconds": "REAL",
+                "compression_verified": "INTEGER"
+            }
+
+            for name, data_type in new_columns.items():
+                if name not in columns:
+                    db.execute(
+                        f"ALTER TABLE aws_job_runs "
+                        f"ADD COLUMN {name} {data_type}"
+                    )
+
+            # Bilinen ilk beş CSV analizi deneyini etiketle
+            db.execute("""
+                UPDATE aws_job_runs
+                SET job_id = 1001,
+                    workload = 'external_data_processing',
+                    image_version = 'aws-v1'
+                WHERE job_id IS NULL
+                  AND run_id BETWEEN 1 AND 5
+                  AND dataset_sha256 = ?
+            """, (
+                "9d8efc4a9b1cc2ffdfa7f7f6f1e171b"
+                "2922e0be2d97c0edf2982e874357ed6de",
+            ))
+
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_aws_workload
+                ON aws_job_runs (
+                    job_id,
+                    execution_region,
+                    image_version,
+                    dataset_sha256
+                )
+            """)
+
+    finally:
+        db.close()
+
+
+migrate_aws_workloads()

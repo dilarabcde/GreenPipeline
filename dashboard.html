@@ -388,17 +388,12 @@ footer {
             <form id="planningForm">
 
                 <label for="jobId">İş yükü</label>
-                <select id="jobId">
-                    <option value="1001">
-                        OWID Energy Data Processing
-                    </option>
+                <select id="jobId" required>
+                    <option value="">Görevler yükleniyor...</option>
                 </select>
 
-                <div class="note">
-                    Veri kaynağı: Frankfurt S3<br>
-                    Veri boyutu: 9,08 MB<br>
-                    İşlemci: 0,25 vCPU · ARM64<br>
-                    Bellek: 512 MiB
+                <div class="note" id="jobDetails">
+                    Görev bilgileri yükleniyor...
                 </div>
 
                 <label for="strategy">Planlama algoritması</label>
@@ -555,7 +550,15 @@ footer {
         </div>
 
         <div class="metrics" id="experimentStats"></div>
+        <label for="experimentJobFilter">
+            Karşılaştırılacak iş yükü
+        </label>
 
+      <select id="experimentJobFilter">
+          <option value="all" selected>Tüm İş Yükleri</option>
+          <option value="1001">CSV Veri Analizi</option>
+          <option value="1002">GZIP Dosya Sıkıştırma</option>
+      </select>
         <h3 style="margin-top:24px">
             Bölgesel Performans Karşılaştırması
         </h3>
@@ -953,11 +956,17 @@ async function loadRuns() {
     try {
 
         const data = await request("/aws/runs");
-
-        const runs = Array.isArray(data)
+        const allRuns = Array.isArray(data)
             ? data
             : data.runs;
 
+        const selectedJobId = Number(
+            el("experimentJobFilter").value
+        );
+
+        const runs = allRuns.filter(
+            run => Number(run.job_id) === selectedJobId
+        );
         if (!Array.isArray(runs)) {
             throw new Error("Deney kayıt biçimi desteklenmiyor.");
         }
@@ -1059,6 +1068,92 @@ loadRuns();
 
 setInterval(loadQueue, 5000);
 setInterval(loadRuns, 15000);
+let awsJobs = [];
+
+async function loadAwsCatalog() {
+
+    const select = document.getElementById("jobId");
+
+    select.disabled = true;
+
+    try {
+        const response = await fetch("/aws/catalog");
+
+        if (!response.ok) {
+            throw new Error("Görev kataloğu alınamadı.");
+        }
+
+        awsJobs = await response.json();
+
+        select.replaceChildren();
+
+        for (const job of awsJobs) {
+
+            const option = document.createElement("option");
+
+            option.value = job.job_id;
+            option.textContent = job.name;
+
+            select.appendChild(option);
+        }
+
+        select.disabled = awsJobs.length === 0;
+
+        updateAwsJobDetails();
+
+    } catch (error) {
+        document.getElementById("jobDetails").textContent =
+            error.message;
+    }
+}
+
+function updateAwsJobDetails() {
+
+    const jobId = Number(
+        document.getElementById("jobId").value
+    );
+
+    const job = awsJobs.find(
+        item => item.job_id === jobId
+    );
+
+    if (!job) return;
+
+    const details = document.getElementById("jobDetails");
+
+    details.replaceChildren();
+
+    const fields = [
+        ["Görev ID", job.job_id],
+        ["İşlem", job.workload],
+        ["CPU", job.cpu + " vCPU"],
+        ["RAM", job.memory_gb * 1024 + " MiB"],
+        ["Veri boyutu",
+            (job.data_size_bytes / 1000000).toFixed(2) + " MB"],
+        ["Veri kaynağı", job.data_region],
+        ["İmaj sürümü", job.image_version]
+    ];
+
+    for (const [label, value] of fields) {
+        const line = document.createElement("div");
+        line.textContent = `${label}: ${value}`;
+        details.appendChild(line);
+    }
+}
+
+document.getElementById("jobId").addEventListener(
+    "change",
+    updateAwsJobDetails
+);
+
+loadAwsCatalog();
+document.getElementById("experimentJobFilter")
+    .addEventListener("change", async function () {
+
+        console.log("Seçilen görev:", this.value);
+
+        await loadRuns();
+    });
 </script>
 
 </body>
