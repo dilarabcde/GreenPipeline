@@ -19,3 +19,4 @@ data/aws_experiments/
 
 # Account-specific AWS configuration
 docker_jobs/task-definition.json
+/data/historical_carbon/
