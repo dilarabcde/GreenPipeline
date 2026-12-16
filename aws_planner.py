@@ -241,7 +241,7 @@ def plan_aws_job(
     import pandas as pd
 
     from carbon_provider import fetch_forecast_dataframes
-    from uncertainty_model import prepare_uncertainty_carbon_data
+    from historical_uncertainty import prepare_horizon_uncertainty_data
 
     if strategy not in (
         "balanced",
@@ -308,8 +308,10 @@ def plan_aws_job(
         mode = "multi_objective"
 
     elif strategy == "uncertainty":
-        adjusted, mode = prepare_uncertainty_carbon_data(
-            forecasts
+        adjusted, mode = prepare_horizon_uncertainty_data(
+            forecasts,
+            reference_time=now,
+            metric="mae"
         )
 
     def average_intensity(frame, start, finish):
@@ -401,7 +403,31 @@ def plan_aws_job(
                 "strategy": strategy,
                 "mode": mode
             })
+    if not plans and mode == "uncertainty_adjusted":
+        result = plan_aws_job(
+            job_id=job_id,
+            deadline=deadline,
+            strategy="balanced",
+            max_cost_usd=max_cost_usd,
+            reference_time=now,
+            forecast_snapshot=forecasts
+        )
 
+        result["mode"] = "fallback_balanced"
+        result["plan"]["mode"] = "fallback_balanced"
+        result["plan"]["strategy"] = strategy
+
+        return result
+
+    if not plans:
+        raise ValueError(
+            "Deadline, maliyet ve karbon verisi "
+            "koşullarını sağlayan plan bulunamadı."
+        )
+
+    cheapest = min(
+        plan["estimated_cost_usd"] for plan in plans
+    )
     if not plans:
         raise ValueError(
             "Deadline, maliyet ve karbon verisi "
