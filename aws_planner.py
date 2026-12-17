@@ -235,7 +235,8 @@ def plan_aws_job(
     strategy="uncertainty",
     max_cost_usd=0.25,
     reference_time=None,
-    forecast_snapshot=None
+    forecast_snapshot=None,
+    common_candidates=False
 ):
     import math
     import pandas as pd
@@ -303,16 +304,40 @@ def plan_aws_job(
 
     adjusted = forecasts
     mode = "balanced"
+    common_adjusted = None
 
+    if common_candidates:
+
+        common_adjusted, common_mode = (
+            prepare_horizon_uncertainty_data(
+                forecasts,
+                reference_time=now,
+                metric="mae"
+            )
+        )
+
+        if common_mode != "uncertainty_adjusted":
+            raise ValueError(
+                "Ortak aday kumesi olusturulamadi."
+            )
+        
     if strategy == "multi_objective":
         mode = "multi_objective"
 
     elif strategy == "uncertainty":
-        adjusted, mode = prepare_horizon_uncertainty_data(
-            forecasts,
-            reference_time=now,
-            metric="mae"
-        )
+
+        if common_candidates:
+            adjusted = common_adjusted
+            mode = "uncertainty_adjusted"
+
+        else:
+            adjusted, mode = (
+                prepare_horizon_uncertainty_data(
+                    forecasts,
+                    reference_time=now,
+                    metric="mae"
+                )
+            )
 
     def average_intensity(frame, start, finish):
         cursor = start
@@ -389,7 +414,16 @@ def plan_aws_job(
 
             if predicted is None or risk_adjusted is None:
                 continue
+            if common_candidates:
 
+                common_intensity = average_intensity(
+                    common_adjusted[region],
+                    start,
+                    finish
+                )
+
+                if common_intensity is None:
+                    continue
             plans.append({
                 **candidate,
                 "scheduled_start": start.isoformat(),
@@ -403,7 +437,11 @@ def plan_aws_job(
                 "strategy": strategy,
                 "mode": mode
             })
-    if not plans and mode == "uncertainty_adjusted":
+    if (
+        not plans
+        and mode == "uncertainty_adjusted"
+        and not common_candidates
+    ):
         result = plan_aws_job(
             job_id=job_id,
             deadline=deadline,
@@ -419,15 +457,6 @@ def plan_aws_job(
 
         return result
 
-    if not plans:
-        raise ValueError(
-            "Deadline, maliyet ve karbon verisi "
-            "koşullarını sağlayan plan bulunamadı."
-        )
-
-    cheapest = min(
-        plan["estimated_cost_usd"] for plan in plans
-    )
     if not plans:
         raise ValueError(
             "Deadline, maliyet ve karbon verisi "
