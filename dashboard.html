@@ -317,6 +317,115 @@ footer {
     h1 { font-size: 27px; }
     main { padding: 20px 15px; }
 }
+
+.execution-modal {
+    width: min(460px, calc(100% - 40px));
+    border: none;
+    border-radius: 20px;
+    padding: 28px;
+    color: #173d32;
+    background: #ffffff;
+    box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+}
+
+.execution-modal::backdrop {
+    background: rgba(15, 35, 28, 0.45);
+    backdrop-filter: blur(4px);
+}
+
+.execution-modal h2 {
+    font-size: 22px;
+    margin: 0 0 8px;
+}
+
+.modal-description {
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.modal-icon {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    background: #e5f2ec;
+    border-radius: 14px;
+    font-size: 24px;
+    margin-bottom: 16px;
+}
+
+.modal-details {
+    background: #f3f7f4;
+    border: 1px solid #e0e8e2;
+    border-radius: 12px;
+    padding: 16px;
+    margin: 20px 0;
+}
+
+.modal-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 0;
+    font-size: 13px;
+    border-bottom: 1px solid #e0e8e2;
+}
+
+.modal-detail-row:last-child {
+    border-bottom: none;
+}
+
+.modal-detail-row span {
+    color: #64748b;
+}
+
+.modal-warning {
+    background: #fff8e7;
+    color: #85651e;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.modal-actions button {
+    padding: 12px 16px;
+    border-radius: 9px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.modal-cancel {
+    flex: 1;
+    background: white;
+    color: #173d32;
+    border: 1px solid #d5dfd8;
+}
+
+.modal-confirm {
+    flex: 2;
+    background: #166348;
+    color: white;
+    border: none;
+}
+
+.modal-confirm:hover {
+    background: #104c37;
+}
+
+.modal-cancel:hover {
+    background: #f3f7f4;
+}
+
 </style>
 </head>
 
@@ -617,6 +726,71 @@ footer {
     GreenPipeline · Multi-Region Carbon-Aware Cloud Scheduling
 </footer>
 
+<dialog id="executionModal" class="execution-modal">
+
+    <div class="modal-icon">☁</div>
+
+    <h2>Görev yürütme onayı</h2>
+
+    <p class="modal-description">
+        Görev, AWS ECS Fargate üzerinde çalıştırılmak
+        üzere yürütme kuyruğuna alınacaktır.
+    </p>
+
+    <div class="modal-details">
+
+        <div class="modal-detail-row">
+            <span>Görev ID</span>
+            <strong id="modalJob"></strong>
+        </div>
+
+        <div class="modal-detail-row">
+            <span>Seçilen bölge</span>
+            <strong id="modalRegion"></strong>
+        </div>
+
+        <div class="modal-detail-row">
+            <span>Tahmini maliyet</span>
+            <strong id="modalCost"></strong>
+        </div>
+
+        <div class="modal-detail-row">
+            <span>Tahmini görev süresi</span>
+            <strong id="modalDuration"></strong>
+        </div>
+
+        <div class="modal-detail-row">
+            <span>Planlama modu</span>
+            <strong id="modalMode"></strong>
+        </div>
+
+    </div>
+
+    <div class="modal-warning">
+        Gerçek AWS kullanım ücreti tahmini maliyetten
+        farklı olabilir. Görev, zamanlayıcı etkin
+        olduğunda çalıştırılacaktır.
+    </div>
+
+    <form method="dialog" class="modal-actions">
+
+        <button type="submit"
+                value="cancel"
+                class="modal-cancel"
+                autofocus>
+            İptal
+        </button>
+
+        <button type="submit"
+                value="confirm"
+                class="modal-confirm">
+            Onayla ve Kuyruğa Al
+        </button>
+
+    </form>
+
+</dialog>
+
 <script>
 const el = id => document.getElementById(id);
 
@@ -871,13 +1045,47 @@ el("executeButton").addEventListener("click", async () => {
 
     if (!currentPlanId || !currentPlan) return;
 
-    if (!confirm(
-        regionName(currentPlan.region) +
-        " bölgesinde gerçek AWS görevi onaylanacak.\n" +
-        "Tahmini maliyet: " +
-        money(currentPlan.estimated_cost_usd) +
-        "\nGerçek ücret farklı olabilir. Devam edilsin mi?"
-    )) return;
+
+    const modal = el("executionModal");
+    const approvedPlanId = currentPlanId;
+
+    el("modalJob").textContent = currentPlan.job_id;
+
+    el("modalRegion").textContent =
+        regionName(currentPlan.region);
+
+    el("modalCost").textContent =
+        money(currentPlan.estimated_cost_usd);
+
+    el("modalDuration").textContent =
+        Number(currentPlan.estimated_duration_seconds)
+            .toFixed(3) + " sn";
+
+    const modeLabels = {
+        balanced: "Balanced",
+        multi_objective: "Multi-Objective",
+        uncertainty_adjusted: "Uncertainty-Aware",
+        fallback_balanced: "Balanced (Fallback)"
+    };
+
+    el("modalMode").textContent =
+        modeLabels[currentPlan.mode] || currentPlan.mode;
+
+    modal.returnValue = "cancel";
+
+    const approved = await new Promise(resolve => {
+
+        modal.addEventListener("close", () => {
+            resolve(modal.returnValue === "confirm");
+        }, { once: true });
+
+        modal.showModal();
+    });
+
+    if (!approved || currentPlanId !== approvedPlanId) {
+        return;
+    }
+
 
     el("executeButton").disabled = true;
     el("planButton").disabled = true;
